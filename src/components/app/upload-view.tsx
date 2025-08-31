@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileText, Presentation, ListChecks, Baseline, MessageSquare, Loader2 } from 'lucide-react';
+import { UploadCloud, FileText, Presentation, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare } from 'lucide-react';
 import type { TestSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -205,6 +205,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                     <SelectItem value="multiple choice"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> Multiple Choice</div></SelectItem>
                                     <SelectItem value="fill-in-the-blank"><div className="flex items-center gap-2"><Baseline className="w-4 h-4" /> Fill-in-the-Blank</div></SelectItem>
                                     <SelectItem value="theory"><div className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Theory</div></SelectItem>
+                                    <SelectItem value="true or false"><div className="flex items-center gap-2"><CheckSquare className="w-4 h-4" /> True or False</div></SelectItem>
+                                    <SelectItem value="all"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> All</div></SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

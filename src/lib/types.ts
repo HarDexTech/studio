@@ -1,5 +1,5 @@
 export interface TestSettings {
-  questionType: 'multiple choice' | 'fill-in-the-blank' | 'theory';
+  questionType: 'multiple choice' | 'fill-in-the-blank' | 'theory' | 'true or false' | 'all';
   numberOfQuestions: number;
 }
 
