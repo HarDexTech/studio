@@ -3,30 +3,46 @@
 import { useState, useEffect } from 'react';
 import { validateUserAnswer } from '@/ai/flows/validate-user-answer';
 import type { ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
-import type { TestResult } from '@/lib/types';
+import type { TestResult, TestSettings } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Timer } from 'lucide-react';
 
 type TestViewProps = {
     questions: string[];
     documentText: string;
+    settings: TestSettings;
     onTestFinished: (results: TestResult[]) => void;
 };
 
-export function TestView({ questions, documentText, onTestFinished }: TestViewProps) {
+export function TestView({ questions, documentText, settings, onTestFinished }: TestViewProps) {
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
     const [results, setResults] = useState<TestResult[]>([]);
     const [currentResult, setCurrentResult] = useState<ValidateUserAnswerOutput | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isAnswered, setIsAnswered] = useState(false);
+    const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
 
     const currentQuestion = questions[currentQuestionIndex];
     const progress = ((currentQuestionIndex) / questions.length) * 100;
+
+     useEffect(() => {
+        if (timeLeft === 0) {
+            onTestFinished(results);
+        }
+        if (!timeLeft) return;
+
+        const intervalId = setInterval(() => {
+            setTimeLeft(prev => prev! - 1);
+        }, 1000);
+
+        return () => clearInterval(intervalId);
+    }, [timeLeft, onTestFinished, results]);
+
 
     useEffect(() => {
         // Reset state for new question
@@ -48,13 +64,29 @@ export function TestView({ questions, documentText, onTestFinished }: TestViewPr
             setIsAnswered(true);
         } catch (error) {
             console.error(error);
-            // In case of error, assume incorrect and provide generic feedback
             const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer. Please try again." };
             setCurrentResult(errorResult);
             setResults(prev => [...prev, errorResult]);
             setIsAnswered(true);
         } finally {
             setIsLoading(false);
+        }
+    };
+    
+    const handleSkip = () => {
+        const skippedResult = {
+            question: currentQuestion,
+            userAnswer: '',
+            isCorrect: false,
+            feedback: "This question was skipped.",
+        };
+        setResults(prev => [...prev, skippedResult]);
+        
+        if (currentQuestionIndex < questions.length - 1) {
+            setCurrentQuestionIndex(prev => prev + 1);
+        } else {
+            // This was the last question, so we need to add the skipped result and then finish.
+            onTestFinished([...results, skippedResult]);
         }
     };
 
@@ -66,9 +98,23 @@ export function TestView({ questions, documentText, onTestFinished }: TestViewPr
         }
     };
 
+    const formatTime = (seconds: number) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center">
-            <Progress value={progress} className="w-full mb-4" />
+            <div className="flex justify-between items-center mb-4">
+                <Progress value={progress} className="w-full" />
+                {timeLeft !== null && (
+                    <div className="flex items-center gap-2 ml-4 text-lg font-semibold text-primary">
+                        <Timer className="h-5 w-5" />
+                        <span>{formatTime(timeLeft)}</span>
+                    </div>
+                )}
+            </div>
             <Card className="w-full animate-in fade-in-50 duration-500" key={currentQuestionIndex}>
                 <CardHeader>
                     <CardTitle className="text-2xl font-headline">
@@ -100,12 +146,17 @@ export function TestView({ questions, documentText, onTestFinished }: TestViewPr
                         </Alert>
                     )}
                 </CardContent>
-                <CardFooter>
+                <CardFooter className="flex flex-col-reverse sm:flex-row gap-2 justify-between">
                     {!isAnswered ? (
-                        <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full">
-                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            Submit Answer
-                        </Button>
+                        <>
+                          <Button onClick={handleSkip} variant="outline" className="w-full sm:w-auto">
+                            Skip
+                          </Button>
+                          <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
+                              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                              Submit Answer
+                          </Button>
+                        </>
                     ) : (
                         <Button onClick={handleNext} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
                             {currentQuestionIndex < questions.length - 1 ? 'Next Question' : 'Finish Test'}

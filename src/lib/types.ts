@@ -1,6 +1,8 @@
 export interface TestSettings {
   questionType: 'multiple choice' | 'fill-in-the-blank' | 'theory' | 'true or false' | 'all';
   numberOfQuestions: number;
+  timerEnabled: boolean;
+  timerDuration: number; // in minutes
 }
 
 export interface TestResult {

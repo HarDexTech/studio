@@ -1,12 +1,14 @@
 'use client';
 
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import type { TestResult } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { PieChart, Pie, Cell } from "recharts"
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle, Download } from 'lucide-react';
 
 type ResultsViewProps = {
     results: TestResult[];
@@ -27,6 +29,45 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
       correct: { label: "Correct", color: "hsl(var(--chart-2))" },
       incorrect: { label: "Incorrect", color: "hsl(var(--destructive))" },
     }
+
+    const handleDownloadPdf = () => {
+        const doc = new jsPDF();
+        doc.setFontSize(20);
+        doc.text("Test Results", 15, 20);
+        doc.setFontSize(12);
+        doc.text(`Score: ${Math.round(scorePercentage)}% (${correctAnswers}/${totalQuestions} correct)`, 15, 30);
+        
+        const tableColumn = ["#", "Question", "Your Answer", "Result", "Feedback"];
+        const tableRows: (string | number)[][] = [];
+
+        results.forEach((result, index) => {
+            const row = [
+                index + 1,
+                result.question,
+                result.userAnswer || 'Skipped',
+                result.isCorrect ? 'Correct' : 'Incorrect',
+                result.feedback
+            ];
+            tableRows.push(row);
+        });
+
+        doc.autoTable({
+            head: [tableColumn],
+            body: tableRows,
+            startY: 40,
+            headStyles: { fillColor: [22, 163, 74] },
+            styles: { cellPadding: 2, fontSize: 8 },
+            columnStyles: {
+                0: { cellWidth: 10 },
+                1: { cellWidth: 60 },
+                2: { cellWidth: 40 },
+                3: { cellWidth: 20 },
+                4: { cellWidth: 'auto' }
+            }
+        });
+
+        doc.save('test-results.pdf');
+    };
 
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col items-center justify-center animate-in fade-in-50 duration-500">
@@ -71,7 +112,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="space-y-3 pl-8">
-                                        <p><strong>Your Answer:</strong> <span className="font-mono p-1 bg-muted rounded text-sm">{result.userAnswer}</span></p>
+                                        <p><strong>Your Answer:</strong> <span className="font-mono p-1 bg-muted rounded text-sm">{result.userAnswer || 'Skipped'}</span></p>
                                         <p><strong>Feedback:</strong> {result.feedback}</p>
                                     </AccordionContent>
                                 </AccordionItem>
@@ -79,9 +120,15 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                         </Accordion>
                     </div>
 
-                    <Button onClick={onStartNew} className="mt-8 bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
-                        Take a New Test
-                    </Button>
+                    <div className="flex flex-wrap justify-center gap-4">
+                        <Button onClick={onStartNew} className="bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
+                            Take a New Test
+                        </Button>
+                        <Button onClick={handleDownloadPdf} variant="outline" size="lg">
+                            <Download className="mr-2" />
+                            Download PDF
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </div>

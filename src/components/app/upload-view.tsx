@@ -9,13 +9,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, FileText, Presentation, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare } from 'lucide-react';
+import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer } from 'lucide-react';
 import type { TestSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type UploadViewProps = {
-    onTestGenerated: (questions: string[], documentText: string) => void;
+    onTestGenerated: (questions: string[], documentText: string, settings: TestSettings) => void;
 };
 
 export function UploadView({ onTestGenerated }: UploadViewProps) {
@@ -26,6 +27,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const [settings, setSettings] = useState<TestSettings>({
         questionType: 'multiple choice',
         numberOfQuestions: 5,
+        timerEnabled: false,
+        timerDuration: 10,
     });
     const [isLoading, setIsLoading] = useState(false);
     const [isParsing, setIsParsing] = useState(false);
@@ -38,13 +41,11 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setFile(selectedFile);
         setIsParsing(true);
 
-        // Read file as Data URI
         const dataUriReader = new FileReader();
         dataUriReader.readAsDataURL(selectedFile);
         dataUriReader.onload = () => setDocumentDataUri(dataUriReader.result as string);
         dataUriReader.onerror = () => handleError('Could not read file.');
 
-        // Extract text content
         try {
             const arrayBufferReader = new FileReader();
             arrayBufferReader.readAsArrayBuffer(selectedFile);
@@ -77,7 +78,6 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                         title: "Unsupported File Type",
                         description: "Only PDF and DOCX files are supported for text-based tests. PPTX files can be used but validation might not be accurate.",
                     });
-                     // Still allow generation, but validation will be impaired.
                 }
                 setDocumentText(text);
                 setIsParsing(false);
@@ -116,10 +116,11 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         try {
             const result = await generateTestFromDocument({
                 documentDataUri,
-                ...settings
+                questionType: settings.questionType,
+                numberOfQuestions: settings.numberOfQuestions,
             });
             if (result.testQuestions && result.testQuestions.length > 0) {
-                onTestGenerated(result.testQuestions, documentText || '');
+                onTestGenerated(result.testQuestions, documentText || '', settings);
             } else {
                 handleError("The AI couldn't generate questions from this document. Please try another one.");
             }
@@ -222,6 +223,32 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 className="w-full"
                             />
                         </div>
+                    </div>
+                     <div className="space-y-4">
+                        <div className="flex items-center justify-between rounded-lg border p-4">
+                            <div className="space-y-0.5">
+                                <Label htmlFor="timer-enabled" className="text-base flex items-center gap-2"><Timer className="w-5 h-5" /> Enable Timer</Label>
+                                <p className="text-sm text-muted-foreground">Add a time limit to your test.</p>
+                            </div>
+                            <Switch
+                                id="timer-enabled"
+                                checked={settings.timerEnabled}
+                                onCheckedChange={(checked) => setSettings(s => ({ ...s, timerEnabled: checked }))}
+                            />
+                        </div>
+                        {settings.timerEnabled && (
+                            <div className="space-y-2 animate-in fade-in-50 duration-300">
+                                <Label htmlFor="timer-duration">Timer Duration (minutes)</Label>
+                                <Input
+                                    id="timer-duration"
+                                    type="number"
+                                    value={settings.timerDuration}
+                                    onChange={(e) => setSettings({ ...settings, timerDuration: parseInt(e.target.value, 10) || 1 })}
+                                    min="1"
+                                    className="w-full"
+                                />
+                            </div>
+                        )}
                     </div>
                 </CardContent>
                 <CardFooter>
