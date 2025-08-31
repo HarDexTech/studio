@@ -1,0 +1,89 @@
+'use client';
+
+import type { TestResult } from '@/lib/types';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+import { PieChart, Pie, Cell } from "recharts"
+import { CheckCircle2, XCircle } from 'lucide-react';
+
+type ResultsViewProps = {
+    results: TestResult[];
+    onStartNew: () => void;
+};
+
+export function ResultsView({ results, onStartNew }: ResultsViewProps) {
+    const correctAnswers = results.filter(r => r.isCorrect).length;
+    const totalQuestions = results.length;
+    const scorePercentage = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
+
+    const chartData = [
+        { name: 'Correct', value: correctAnswers, fill: 'hsl(var(--chart-2))' },
+        { name: 'Incorrect', value: totalQuestions - correctAnswers, fill: 'hsl(var(--destructive))' },
+    ];
+    
+    const chartConfig = {
+      correct: { label: "Correct", color: "hsl(var(--chart-2))" },
+      incorrect: { label: "Incorrect", color: "hsl(var(--destructive))" },
+    }
+
+    return (
+        <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col items-center justify-center animate-in fade-in-50 duration-500">
+            <Card className="w-full text-center">
+                <CardHeader>
+                    <CardTitle className="text-4xl font-bold font-headline">Test Complete!</CardTitle>
+                    <CardDescription>Here's how you did.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-8">
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-8">
+                        <div className="flex-shrink-0">
+                             <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[200px]">
+                                <PieChart>
+                                    <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+                                    <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5}>
+                                        {chartData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                                        ))}
+                                    </Pie>
+                                </PieChart>
+                            </ChartContainer>
+                        </div>
+                        <div className="text-left">
+                            <p className="text-6xl font-bold text-primary">{Math.round(scorePercentage)}%</p>
+                            <p className="text-2xl text-muted-foreground font-semibold">{correctAnswers} / {totalQuestions} Correct</p>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h3 className="text-xl font-semibold mb-4">Review Your Answers</h3>
+                        <Accordion type="single" collapsible className="w-full text-left">
+                            {results.map((result, index) => (
+                                <AccordionItem value={`item-${index}`} key={index}>
+                                    <AccordionTrigger>
+                                        <div className="flex items-center gap-3">
+                                            {result.isCorrect ? (
+                                                <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
+                                            ) : (
+                                                <XCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
+                                            )}
+                                            <span className="truncate">Question {index + 1}: {result.question}</span>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="space-y-3 pl-8">
+                                        <p><strong>Your Answer:</strong> <span className="font-mono p-1 bg-muted rounded text-sm">{result.userAnswer}</span></p>
+                                        <p><strong>Feedback:</strong> {result.feedback}</p>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            ))}
+                        </Accordion>
+                    </div>
+
+                    <Button onClick={onStartNew} className="mt-8 bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
+                        Take a New Test
+                    </Button>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}

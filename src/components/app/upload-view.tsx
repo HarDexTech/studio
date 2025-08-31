@@ -1,0 +1,234 @@
+'use client';
+
+import { useState, useRef } from 'react';
+import * as pdfjs from 'pdfjs-dist';
+import mammoth from 'mammoth';
+import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from "@/hooks/use-toast";
+import { UploadCloud, FileText, Presentation, ListChecks, Baseline, MessageSquare, Loader2 } from 'lucide-react';
+import type { TestSettings } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+type UploadViewProps = {
+    onTestGenerated: (questions: string[], documentText: string) => void;
+};
+
+export function UploadView({ onTestGenerated }: UploadViewProps) {
+    const { toast } = useToast();
+    const [file, setFile] = useState<File | null>(null);
+    const [documentDataUri, setDocumentDataUri] = useState<string | null>(null);
+    const [documentText, setDocumentText] = useState<string | null>(null);
+    const [settings, setSettings] = useState<TestSettings>({
+        questionType: 'multiple choice',
+        numberOfQuestions: 5,
+    });
+    const [isLoading, setIsLoading] = useState(false);
+    const [isParsing, setIsParsing] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const handleFileChange = async (selectedFile: File | null) => {
+        if (!selectedFile) return;
+
+        setFile(selectedFile);
+        setIsParsing(true);
+
+        // Read file as Data URI
+        const dataUriReader = new FileReader();
+        dataUriReader.readAsDataURL(selectedFile);
+        dataUriReader.onload = () => setDocumentDataUri(dataUriReader.result as string);
+        dataUriReader.onerror = () => handleError('Could not read file.');
+
+        // Extract text content
+        try {
+            const arrayBufferReader = new FileReader();
+            arrayBufferReader.readAsArrayBuffer(selectedFile);
+            arrayBufferReader.onload = async (e) => {
+                const arrayBuffer = e.target?.result as ArrayBuffer;
+                if (!arrayBuffer) {
+                    handleError('Could not read file buffer.');
+                    return;
+                }
+                let text = '';
+                if (selectedFile.type === 'application/pdf') {
+                    try {
+                        pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+                        const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+                        for (let i = 1; i <= pdf.numPages; i++) {
+                            const page = await pdf.getPage(i);
+                            const content = await page.getTextContent();
+                            text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
+                        }
+                    } catch (error) {
+                        handleError('Failed to parse PDF file.');
+                        return;
+                    }
+                } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                    const result = await mammoth.extractRawText({ arrayBuffer });
+                    text = result.value;
+                } else {
+                    toast({
+                        variant: 'destructive',
+                        title: "Unsupported File Type",
+                        description: "Only PDF and DOCX files are supported for text-based tests. PPTX files can be used but validation might not be accurate.",
+                    });
+                     // Still allow generation, but validation will be impaired.
+                }
+                setDocumentText(text);
+                setIsParsing(false);
+            };
+        } catch (error) {
+            handleError('An error occurred during file processing.');
+        }
+    };
+    
+    const handleError = (message: string) => {
+        toast({ variant: 'destructive', title: 'Error', description: message });
+        setIsLoading(false);
+        setIsParsing(false);
+        setFile(null);
+        setDocumentDataUri(null);
+        setDocumentText(null);
+    };
+
+    const handleGenerateTest = async () => {
+        if (!documentDataUri) {
+            toast({ variant: 'destructive', title: "No file selected", description: "Please upload a document to generate a test." });
+            return;
+        }
+        if (isParsing) {
+            toast({ title: "Please wait", description: "The document is still being processed." });
+            return;
+        }
+        if (!documentText) {
+             toast({
+                title: "No Text Content",
+                description: "Could not extract text from the document. Answer validation will be skipped.",
+            });
+        }
+
+        setIsLoading(true);
+        try {
+            const result = await generateTestFromDocument({
+                documentDataUri,
+                ...settings
+            });
+            if (result.testQuestions && result.testQuestions.length > 0) {
+                onTestGenerated(result.testQuestions, documentText || '');
+            } else {
+                handleError("The AI couldn't generate questions from this document. Please try another one.");
+            }
+        } catch (error) {
+            console.error(error);
+            handleError('An unexpected error occurred while generating the test.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(true);
+    };
+    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+    };
+    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+    };
+    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsDragging(false);
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            handleFileChange(e.dataTransfer.files[0]);
+            e.dataTransfer.clearData();
+        }
+    };
+
+    return (
+        <div className="w-full max-w-2xl mx-auto flex-grow flex items-center">
+            <Card className="w-full animate-in fade-in-50 duration-500">
+                <CardHeader>
+                    <CardTitle className="text-3xl font-bold text-center font-headline">Create Your Test</CardTitle>
+                    <CardDescription className="text-center">Upload your study material and let AI do the rest.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div
+                        className={cn(
+                            "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors",
+                            isDragging ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'
+                        )}
+                        onClick={() => fileInputRef.current?.click()}
+                        onDrop={handleDrop}
+                        onDragOver={handleDragOver}
+                        onDragEnter={handleDragEnter}
+                        onDragLeave={handleDragLeave}
+                    >
+                        <input
+                            type="file"
+                            ref={fileInputRef}
+                            className="hidden"
+                            onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
+                            accept=".pdf,.docx,.pptx"
+                        />
+                        <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                             <UploadCloud className="h-10 w-10 text-primary" />
+                            {file ? (
+                                <p className="font-semibold text-foreground">{file.name}</p>
+                            ) : (
+                                <>
+                                    <p className="font-semibold text-foreground">Drag & drop your file here</p>
+                                    <p>or click to browse</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, PPTX supported</p>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="question-type">Question Type</Label>
+                            <Select value={settings.questionType} onValueChange={(value) => setSettings({ ...settings, questionType: value as TestSettings['questionType'] })}>
+                                <SelectTrigger id="question-type" className="w-full">
+                                    <SelectValue placeholder="Select type" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="multiple choice"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> Multiple Choice</div></SelectItem>
+                                    <SelectItem value="fill-in-the-blank"><div className="flex items-center gap-2"><Baseline className="w-4 h-4" /> Fill-in-the-Blank</div></SelectItem>
+                                    <SelectItem value="theory"><div className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Theory</div></SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="num-questions">Number of Questions</Label>
+                            <Input
+                                id="num-questions"
+                                type="number"
+                                value={settings.numberOfQuestions}
+                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: parseInt(e.target.value, 10) || 1 })}
+                                min="1"
+                                max="20"
+                                className="w-full"
+                            />
+                        </div>
+                    </div>
+                </CardContent>
+                <CardFooter>
+                    <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
+                        {isLoading || isParsing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                        {isLoading ? 'Generating Test...' : isParsing ? 'Processing Document...' : 'Generate Test'}
+                    </Button>
+                </CardFooter>
+            </Card>
+        </div>
+    );
+}
