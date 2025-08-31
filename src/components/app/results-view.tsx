@@ -55,7 +55,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
             head: [tableColumn],
             body: tableRows,
             startY: 40,
-            headStyles: { fillColor: [22, 163, 74] },
+            headStyles: { fillColor: [42, 157, 143] },
             styles: { cellPadding: 2, fontSize: 8 },
             columnStyles: {
                 0: { cellWidth: 10 },
