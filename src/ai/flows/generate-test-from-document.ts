@@ -51,7 +51,7 @@ Make sure the answers are only correct if the answer the user enters is also the
 
 Document: {{media url=documentDataUri}}
 
-Generate the questions now.`, 
+Generate the questions now.`,
 });
 
 const generateTestFromDocumentFlow = ai.defineFlow(
