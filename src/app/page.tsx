@@ -10,12 +10,12 @@ import type { TestResult, TestSettings } from '@/lib/types';
 export default function Home() {
     const [view, setView] = useState<'upload' | 'testing' | 'results'>('upload');
     const [documentInfo, setDocumentInfo] = useState<{ text: string; dataUri: string; } | null>(null);
-    const [firstQuestion, setFirstQuestion] = useState<string>('');
+    const [questions, setQuestions] = useState<string[]>([]);
     const [results, setResults] = useState<TestResult[]>([]);
     const [testSettings, setTestSettings] = useState<TestSettings | null>(null);
 
-    const handleTestGenerated = (generatedFirstQuestion: string, docText: string, docDataUri: string, settings: TestSettings) => {
-        setFirstQuestion(generatedFirstQuestion);
+    const handleTestGenerated = (generatedQuestions: string[], docText: string, docDataUri: string, settings: TestSettings) => {
+        setQuestions(generatedQuestions);
         setDocumentInfo({ text: docText, dataUri: docDataUri });
         setTestSettings(settings);
         setView('testing');
@@ -28,7 +28,7 @@ export default function Home() {
 
     const handleStartNew = () => {
         setView('upload');
-        setFirstQuestion('');
+        setQuestions([]);
         setDocumentInfo(null);
         setResults([]);
         setTestSettings(null);
@@ -39,11 +39,10 @@ export default function Home() {
             <Header />
             <main className="flex-grow container mx-auto px-4 py-8 flex flex-col">
                 {view === 'upload' && <UploadView onTestGenerated={handleTestGenerated} />}
-                {view === 'testing' && firstQuestion && documentInfo && testSettings && (
+                {view === 'testing' && questions.length > 0 && documentInfo && testSettings && (
                     <TestView
-                        firstQuestion={firstQuestion}
+                        questions={questions}
                         documentText={documentInfo.text}
-                        documentDataUri={documentInfo.dataUri}
                         settings={testSettings}
                         onTestFinished={handleTestFinished}
                     />

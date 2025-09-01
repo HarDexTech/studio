@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
-import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
+import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ import type { TestSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type UploadViewProps = {
-    onTestGenerated: (firstQuestion: string, documentText: string, documentDataUri: string, settings: TestSettings) => void;
+    onTestGenerated: (questions: string[], documentText: string, documentDataUri: string, settings: TestSettings) => void;
 };
 
 const parsingSteps = [
@@ -27,8 +27,9 @@ const parsingSteps = [
 
 const generationSteps = [
     'Warming up the AI...',
-    'Crafting your first question...',
-    'Let the games begin...',
+    'Crafting your questions...',
+    'Building your test...',
+    'Finalizing generation...'
 ];
 
 
@@ -139,19 +140,19 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setIsLoading(true);
 
         try {
-            const result = await generateSingleTestQuestion({
+            const result = await generateTestFromDocument({
                 documentDataUri,
-                ...settings,
-                existingQuestions: []
+                ...settings
             });
-            if (result.question) {
-                onTestGenerated(result.question, documentText, documentDataUri, settings);
+
+            if (result.testQuestions && result.testQuestions.length > 0) {
+                onTestGenerated(result.testQuestions, documentText, documentDataUri, settings);
             } else {
-                handleError("The AI couldn't generate a question from this document. Please try another one.");
+                handleError("The AI couldn't generate a test from this document. Please try another one.");
             }
         } catch (error) {
             console.error(error);
-            handleError('An unexpected error occurred while generating the first question.');
+            handleError('An unexpected error occurred while generating the test.');
         } finally {
             setIsLoading(false);
         }

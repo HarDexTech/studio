@@ -1,22 +1,19 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { validateUserAnswer } from '@/ai/flows/validate-user-answer';
 import type { ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
-import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import type { TestResult, TestSettings } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, CheckCircle2, XCircle, Timer, Zap, Hourglass } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { Loader2, CheckCircle2, XCircle, Timer, Hourglass } from 'lucide-react';
 
 type TestViewProps = {
-    firstQuestion: string;
+    questions: string[];
     documentText: string;
-    documentDataUri: string;
     settings: TestSettings;
     onTestFinished: (results: TestResult[]) => void;
 };
@@ -25,12 +22,9 @@ const validationSteps = [
     'Analyzing your answer...',
     'Comparing with the document...',
     'Finalizing feedback...',
-    'Generating next question...',
 ];
 
-export function TestView({ firstQuestion, documentText, documentDataUri, settings, onTestFinished }: TestViewProps) {
-    const { toast } = useToast();
-    const [questions, setQuestions] = useState<string[]>([firstQuestion]);
+export function TestView({ questions, documentText, settings, onTestFinished }: TestViewProps) {
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
     const [results, setResults] = useState<TestResult[]>([]);
@@ -38,54 +32,17 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
     const [isLoading, setIsLoading] = useState(false);
     const [loadingStep, setLoadingStep] = useState(0);
     const [isAnswered, setIsAnswered] = useState(false);
-    const [isGeneratingNext, setIsGeneratingNext] = useState(false);
     
-    const [timerPaused, setTimerPaused] = useState(false);
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
-    const nextQuestionPromiseRef = useRef<Promise<string> | null>(null);
     
     const currentQuestion = questions[currentQuestionIndex];
-    const progress = (currentQuestionIndex / settings.numberOfQuestions) * 100;
-
-    const generateNextQuestion = useCallback(() => {
-        if (questions.length >= settings.numberOfQuestions) {
-            nextQuestionPromiseRef.current = null;
-            return;
-        }
-        setIsGeneratingNext(true);
-        const promise = generateSingleTestQuestion({
-            documentDataUri,
-            ...settings,
-            existingQuestions: questions
-        }).then(res => res.question);
-        
-        promise.catch(err => {
-            console.error("Failed to generate next question:", err);
-            toast({
-                variant: 'destructive',
-                title: 'Generation Error',
-                description: 'Could not generate the next question. Please proceed to finish the test.'
-            });
-            return "Error: Could not generate question.";
-        }).finally(() => {
-            setIsGeneratingNext(false);
-        });
-
-        nextQuestionPromiseRef.current = promise;
-    }, [questions, settings, documentDataUri, toast]);
-    
-    useEffect(() => {
-        // Pre-generate the second question right away
-        generateNextQuestion();
-    }, [generateNextQuestion]);
-
+    const progress = ((currentQuestionIndex + 1) / settings.numberOfQuestions) * 100;
 
      useEffect(() => {
-        if (!settings.timerEnabled || timerPaused) return;
+        if (!settings.timerEnabled) return;
 
         if (timeLeft === 0) {
             const finalResults = [...results];
-            // Add skipped result for the current question if not answered
             if (results.length === currentQuestionIndex) {
                  finalResults.push({
                     question: currentQuestion,
@@ -94,7 +51,6 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
                     feedback: "Time ran out and this question was skipped.",
                 });
             }
-             // Add skipped for any remaining questions that were never even generated/seen
             const remainingCount = settings.numberOfQuestions - finalResults.length;
             for(let i=0; i < remainingCount; i++) {
                 finalResults.push({
@@ -109,11 +65,13 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
         if (!timeLeft) return;
 
         const intervalId = setInterval(() => {
-            setTimeLeft(prev => prev! - 1);
+            if (!isLoading) { // Pause timer while validating
+                setTimeLeft(prev => prev! - 1);
+            }
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, timerPaused, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, settings.numberOfQuestions]);
+    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, settings.numberOfQuestions, isLoading]);
 
 
     useEffect(() => {
@@ -134,7 +92,6 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
 
     const handleAnswerSubmit = async () => {
         setIsLoading(true);
-        setTimerPaused(true);
         setLoadingStep(0);
         try {
             const validationResult = await validateUserAnswer({
@@ -166,40 +123,15 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
         setResults(prev => [...prev, skippedResult]);
         
         if (currentQuestionIndex < settings.numberOfQuestions - 1) {
-            goToNextQuestion();
+            setCurrentQuestionIndex(prev => prev + 1);
         } else {
             onTestFinished([...results, skippedResult]);
         }
     };
 
-    const goToNextQuestion = async () => {
-        if (nextQuestionPromiseRef.current) {
-            setIsLoading(true);
-            setTimerPaused(true);
-            setLoadingStep(3);
-            const nextQuestion = await nextQuestionPromiseRef.current;
-            nextQuestionPromiseRef.current = null;
-            setIsLoading(false);
-            setTimerPaused(false);
-            
-            if (!nextQuestion.startsWith("Error:")) {
-                setQuestions(prev => [...prev, nextQuestion]);
-                setCurrentQuestionIndex(prev => prev + 1);
-                 // Trigger generation for the *next* next question
-                generateNextQuestion();
-            } else {
-                 // If there was an error, finish the test
-                onTestFinished(results);
-            }
-        } else {
-            // This is the last question
-            onTestFinished(results);
-        }
-    }
-
     const handleNext = () => {
         if (currentQuestionIndex < settings.numberOfQuestions - 1) {
-            goToNextQuestion();
+            setCurrentQuestionIndex(prev => prev + 1);
         } else {
             onTestFinished(results);
         }
@@ -218,15 +150,9 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
                     <Progress value={progress} className="w-full" />
                  </div>
                  <div className="flex items-center gap-4">
-                    {isGeneratingNext && (
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground animate-pulse">
-                            <Zap className="h-4 w-4" />
-                            <span>Generating...</span>
-                        </div>
-                    )}
                     {timeLeft !== null && (
                         <div className="flex items-center gap-2 text-lg font-semibold text-primary shrink-0">
-                            {timerPaused ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
+                            {isLoading ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
                             <span>{formatTime(timeLeft)}</span>
                         </div>
                     )}
@@ -275,9 +201,8 @@ export function TestView({ firstQuestion, documentText, documentDataUri, setting
                           </Button>
                         </>
                     ) : (
-                        <Button onClick={handleNext} disabled={isLoading} className="w-full">
-                             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                             {isLoading ? validationSteps[loadingStep] : (currentQuestionIndex < settings.numberOfQuestions - 1 ? 'Next Question' : 'Finish Test')}
+                        <Button onClick={handleNext} className="w-full">
+                             {currentQuestionIndex < settings.numberOfQuestions - 1 ? 'Next Question' : 'Finish Test'}
                         </Button>
                     )}
                 </CardFooter>
