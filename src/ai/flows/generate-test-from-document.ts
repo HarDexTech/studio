@@ -14,11 +14,12 @@ const GenerateTestFromDocumentInputSchema = z.object({
   documentDataUri: z
     .string()
     .describe(
-      "The study document (PDF, Word, PPTX) as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+      "The study document (PDF, Word, PPTX) as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
     ),
   questionType: z.enum(['multiple choice', 'fill-in-the-blank', 'theory', 'true or false', 'all']).describe('The type of questions for the generated test.'),
   numberOfQuestions: z.number().min(1).max(20).default(5).describe('The number of questions to generate.'),
   difficulty: z.enum(['easy', 'medium', 'hard']).describe('The difficulty level of the questions.'),
+  questionSource: z.enum(['strict', 'formed']).describe('The source of the questions.'),
 });
 export type GenerateTestFromDocumentInput = z.infer<typeof GenerateTestFromDocumentInputSchema>;
 
@@ -35,15 +36,24 @@ const prompt = ai.definePrompt({
   name: 'generateTestFromDocumentPrompt',
   input: {schema: GenerateTestFromDocumentInputSchema},
   output: {schema: GenerateTestFromDocumentOutputSchema},
-  prompt: `You are a test generator that creates tests from uploaded documents.
+  prompt: `You are an expert test generator that creates high-quality tests from uploaded documents.
 
-You will generate {{numberOfQuestions}} {{questionType}} questions with {{difficulty}} difficulty based on the content of the uploaded document.
+You will generate {{numberOfQuestions}} {{questionType}} questions with a genuine {{difficulty}} difficulty level based on the content of the uploaded document.
+- 'easy' questions should be straightforward recall from the text.
+- 'medium' questions should require some interpretation or connection of ideas.
+- 'hard' questions should require deep understanding, synthesis of multiple points, or application of knowledge.
 
-Make sure the answers are only correct only if the answer the user enters is also the same as the answer in the document
+{{#if (eq questionSource "strict")}}
+The questions and their answers must be taken *strictly* and *literally* from the text.
+{{else}}
+The questions should be *formed from* the document's content, allowing for rephrasing, synthesis, and conceptual understanding questions related to the topics.
+{{/if}}
+
+Make sure the answers are only correct if the answer the user enters is also the same as the answer in the document.
 
 Document: {{media url=documentDataUri}}
 
-Questions:`, 
+Generate the questions now.`, 
 });
 
 const generateTestFromDocumentFlow = ai.defineFlow(

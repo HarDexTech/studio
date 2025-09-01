@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog } from 'lucide-react';
+import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson } from 'lucide-react';
 import type { TestSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -30,6 +30,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         timerEnabled: false,
         timerDuration: 10,
         difficulty: 'medium',
+        questionSource: 'strict',
     });
     const [isLoading, setIsLoading] = useState(false);
     const [isParsing, setIsParsing] = useState(false);
@@ -120,6 +121,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 questionType: settings.questionType,
                 numberOfQuestions: settings.numberOfQuestions,
                 difficulty: settings.difficulty,
+                questionSource: settings.questionSource,
             });
             if (result.testQuestions && result.testQuestions.length > 0) {
                 onTestGenerated(result.testQuestions, documentText || '', settings);
@@ -226,18 +228,32 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                             />
                         </div>
                     </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="difficulty">Difficulty Level</Label>
-                        <Select value={settings.difficulty} onValueChange={(value) => setSettings({ ...settings, difficulty: value as TestSettings['difficulty'] })}>
-                            <SelectTrigger id="difficulty" className="w-full">
-                                <SelectValue placeholder="Select difficulty" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="easy"><div className="flex items-center gap-2"><Brain className="w-4 h-4" /> Easy</div></SelectItem>
-                                <SelectItem value="medium"><div className="flex items-center gap-2"><BrainCog className="w-4 h-4" /> Medium</div></SelectItem>
-                                <SelectItem value="hard"><div className="flex items-center gap-2"><BrainCircuit className="w-4 h-4" /> Hard</div></SelectItem>
-                            </SelectContent>
-                        </Select>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="space-y-2">
+                            <Label htmlFor="difficulty">Difficulty Level</Label>
+                            <Select value={settings.difficulty} onValueChange={(value) => setSettings({ ...settings, difficulty: value as TestSettings['difficulty'] })}>
+                                <SelectTrigger id="difficulty" className="w-full">
+                                    <SelectValue placeholder="Select difficulty" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="easy"><div className="flex items-center gap-2"><Brain className="w-4 h-4" /> Easy</div></SelectItem>
+                                    <SelectItem value="medium"><div className="flex items-center gap-2"><BrainCog className="w-4 h-4" /> Medium</div></SelectItem>
+                                    <SelectItem value="hard"><div className="flex items-center gap-2"><BrainCircuit className="w-4 h-4" /> Hard</div></SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="question-source">Source</Label>
+                            <Select value={settings.questionSource} onValueChange={(value) => setSettings({ ...settings, questionSource: value as TestSettings['questionSource'] })}>
+                                <SelectTrigger id="question-source" className="w-full">
+                                    <SelectValue placeholder="Select source" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="strict"><div className="flex items-center gap-2"><FileText className="w-4 h-4" /> Strictly from Document</div></SelectItem>
+                                    <SelectItem value="formed"><div className="flex items-center gap-2"><FileJson className="w-4 h-4" /> Formed from Document</div></SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                      <div className="space-y-4">
                         <div className="flex items-center justify-between rounded-lg border p-4">
@@ -269,7 +285,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 <CardFooter>
                     <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
                         {isLoading || isParsing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        {isLoading ? 'Generating Test...' : isParsing ? 'Processing Document...' : 'Generate Test'}
+                        {isLoading ? 'AI is generating questions...' : isParsing ? 'Reading your document...' : 'Generate Test'}
                     </Button>
                 </CardFooter>
             </Card>

@@ -154,7 +154,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                           </Button>
                           <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
                               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                              Submit Answer
+                              {isLoading ? 'Validating...' : 'Submit Answer'}
                           </Button>
                         </>
                     ) : (

@@ -4,6 +4,7 @@ export interface TestSettings {
   timerEnabled: boolean;
   timerDuration: number; // in minutes
   difficulty: 'easy' | 'medium' | 'hard';
+  questionSource: 'strict' | 'formed';
 }
 
 export interface TestResult {
