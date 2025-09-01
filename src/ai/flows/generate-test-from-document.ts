@@ -34,20 +34,20 @@ export async function generateTestFromDocument(input: GenerateTestFromDocumentIn
 
 const prompt = ai.definePrompt({
   name: 'generateTestFromDocumentPrompt',
-  input: {schema: GenerateTestFromDocumentInputSchema},
+  input: {schema: GenerateTestFromDocumentInputSchema.extend({ isStrict: z.boolean() })},
   output: {schema: GenerateTestFromDocumentOutputSchema},
   prompt: `You are an expert test generator that creates high-quality tests from uploaded documents.
 
 You will generate {{numberOfQuestions}} {{questionType}} questions with a genuine {{difficulty}} difficulty level based on the content of the uploaded document.
 - 'easy' questions should be straightforward recall from the text.
-- 'medium' questions should require some interpretation or connection of ideas.
-- 'hard' questions should require deep understanding, synthesis, of multiple points, or application of knowledge.
+- 'medium' questions should require some interpretation or connection of ideas from different parts of the document.
+- 'hard' questions should require deep conceptual understanding, synthesis of multiple complex points, or application of knowledge in a new context.
 
 Your instructions for question generation source are as follows:
 {{#if isStrict}}
-The questions and their answers must be taken *strictly* and *literally* from the text.
+The questions and their answers must be taken *strictly* and *literally* from the text. The wording should be as close as possible to the source document.
 {{else}}
-The questions should be *formed from* the document's content, allowing for rephrasing, synthesis, and conceptual understanding questions related to the topics.
+The questions should be *formed from* the document's content, allowing for rephrasing, synthesis, and conceptual understanding questions related to the topics. You can create scenarios or examples that test the application of the document's concepts.
 {{/if}}
 
 Make sure the answers are only correct if the answer the user enters is also the same as the answer in the document.

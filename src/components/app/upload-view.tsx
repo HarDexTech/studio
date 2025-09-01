@@ -52,20 +52,20 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     
-    // State for pre-generation
     const [preGeneratedQuestions, setPreGeneratedQuestions] = useState<string[] | null>(null);
     const [isGeneratingInBackground, setIsGeneratingInBackground] = useState(false);
     const generationControllerRef = useRef<AbortController | null>(null);
     
-    // Function to trigger background generation
-    const triggerBackgroundGeneration = useCallback(async (currentSettings: TestSettings, docUri: string, docText: string) => {
+    const triggerBackgroundGeneration = useCallback(async (currentSettings: TestSettings, docUri: string) => {
         if (generationControllerRef.current) {
-            generationControllerRef.current.abort(); // Cancel any ongoing generation
+            generationControllerRef.current.abort();
         }
         generationControllerRef.current = new AbortController();
         const { signal } = generationControllerRef.current;
 
         setIsGeneratingInBackground(true);
+        setPreGeneratedQuestions(null);
+
         try {
             const result = await generateTestFromDocument({
                 documentDataUri: docUri,
@@ -91,12 +91,12 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         }
     }, []);
 
-    // Effect to trigger regeneration when settings change
     useEffect(() => {
-        if (documentDataUri && documentText !== null) {
-            triggerBackgroundGeneration(settings, documentDataUri, documentText);
+        if (documentDataUri) {
+            triggerBackgroundGeneration(settings, documentDataUri);
         }
-    }, [settings, documentDataUri, documentText, triggerBackgroundGeneration]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [settings, documentDataUri]);
 
 
     useEffect(() => {
@@ -120,7 +120,9 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setFile(selectedFile);
         setIsParsing(true);
         setLoadingStep(0);
-        setPreGeneratedQuestions(null); // Reset pre-generated questions
+        setDocumentDataUri(null);
+        setDocumentText(null);
+        setPreGeneratedQuestions(null);
 
         const dataUriReader = new FileReader();
         dataUriReader.readAsDataURL(selectedFile);
@@ -128,48 +130,41 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
              const dataUri = e.target?.result as string;
              setDocumentDataUri(dataUri);
         }
-        dataUriReader.onerror = () => handleError('Could not read file.');
+        dataUriReader.onerror = () => handleError('Could not read file for data URI.');
 
-        try {
-            const arrayBufferReader = new FileReader();
-            arrayBufferReader.readAsArrayBuffer(selectedFile);
-            arrayBufferReader.onload = async (e) => {
-                const arrayBuffer = e.target?.result as ArrayBuffer;
-                if (!arrayBuffer) {
-                    handleError('Could not read file buffer.');
+        const arrayBufferReader = new FileReader();
+        arrayBufferReader.readAsArrayBuffer(selectedFile);
+        arrayBufferReader.onload = async (e) => {
+            const arrayBuffer = e.target?.result as ArrayBuffer;
+            if (!arrayBuffer) {
+                handleError('Could not read file buffer.');
+                return;
+            }
+            let text = '';
+            if (selectedFile.type === 'application/pdf') {
+                try {
+                    pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+                    const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const content = await page.getTextContent();
+                        text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
+                    }
+                } catch (error) {
+                    handleError('Failed to parse PDF file.');
                     return;
                 }
-                let text = '';
-                if (selectedFile.type === 'application/pdf') {
-                    try {
-                        pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-                        const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
-                        for (let i = 1; i <= pdf.numPages; i++) {
-                            const page = await pdf.getPage(i);
-                            const content = await page.getTextContent();
-                            text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
-                        }
-                    } catch (error) {
-                        handleError('Failed to parse PDF file.');
-                        return;
-                    }
-                } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-                    const result = await mammoth.extractRawText({ arrayBuffer });
-                    text = result.value;
-                } else {
-                    toast({
-                        variant: 'destructive',
-                        title: "Unsupported File Type",
-                        description: "Only PDF and DOCX files are supported for text-based tests. PPTX files can be used but validation might not be accurate.",
-                    });
-                }
-                setDocumentText(text);
-                setIsParsing(false);
-                // Initial generation is now handled by the useEffect watching documentDataUri and documentText
-            };
-        } catch (error) {
-            handleError('An error occurred during file processing.');
-        }
+            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                const result = await mammoth.extractRawText({ arrayBuffer });
+                text = result.value;
+            } else {
+                 handleError("Unsupported file type. Only PDF and DOCX are fully supported.");
+                 return;
+            }
+            setDocumentText(text);
+            setIsParsing(false);
+        };
+        arrayBufferReader.onerror = () => handleError('Could not read file for text extraction.');
     };
     
     const handleError = (message: string) => {
@@ -181,6 +176,9 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setDocumentText(null);
         setPreGeneratedQuestions(null);
         setIsGeneratingInBackground(false);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
     };
 
     const handleGenerateTest = async () => {
@@ -191,14 +189,12 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
 
         setIsLoading(true);
 
-        // If we have pre-generated questions and not currently generating, use them
         if (preGeneratedQuestions && !isGeneratingInBackground) {
             onTestGenerated(preGeneratedQuestions, documentText, settings);
             setIsLoading(false);
             return;
         }
 
-        // Fallback to generating on the spot if still generating or pre-generation failed
         try {
             const result = await generateTestFromDocument({
                 documentDataUri,
@@ -273,7 +269,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                             ref={fileInputRef}
                             className="hidden"
                             onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                            accept=".pdf,.docx,.pptx"
+                            accept=".pdf,.docx"
                         />
                         <div className="flex flex-col items-center gap-2 text-muted-foreground">
                              <UploadCloud className="h-10 w-10 text-primary" />
@@ -283,7 +279,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 <>
                                     <p className="font-semibold text-foreground">Drag & drop your file here</p>
                                     <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF, DOCX, PPTX supported</p>
+                                    <p className="text-xs mt-2">PDF & DOCX supported</p>
                                 </>
                             )}
                         </div>
