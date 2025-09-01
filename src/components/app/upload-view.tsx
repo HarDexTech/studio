@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
 import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
@@ -19,6 +19,20 @@ type UploadViewProps = {
     onTestGenerated: (questions: string[], documentText: string, settings: TestSettings) => void;
 };
 
+const parsingSteps = [
+    'Analyzing document...',
+    'Extracting text...',
+    'Almost ready...',
+];
+
+const generationSteps = [
+    'Warming up the AI...',
+    'Reading your document...',
+    'Crafting your questions...',
+    'Adding the final touches...',
+];
+
+
 export function UploadView({ onTestGenerated }: UploadViewProps) {
     const { toast } = useToast();
     const [file, setFile] = useState<File | null>(null);
@@ -33,15 +47,32 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         questionSource: 'strict',
     });
     const [isLoading, setIsLoading] = useState(false);
+    const [loadingStep, setLoadingStep] = useState(0);
     const [isParsing, setIsParsing] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    
+    useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if (isLoading) {
+            interval = setInterval(() => {
+                setLoadingStep(prev => (prev + 1) % generationSteps.length);
+            }, 2500);
+        } else if (isParsing) {
+            interval = setInterval(() => {
+                setLoadingStep(prev => (prev + 1) % parsingSteps.length);
+            }, 1500);
+        }
+        return () => clearInterval(interval);
+    }, [isLoading, isParsing]);
+
 
     const handleFileChange = async (selectedFile: File | null) => {
         if (!selectedFile) return;
 
         setFile(selectedFile);
         setIsParsing(true);
+        setLoadingStep(0);
 
         const dataUriReader = new FileReader();
         dataUriReader.readAsDataURL(selectedFile);
@@ -115,6 +146,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         }
 
         setIsLoading(true);
+        setLoadingStep(0);
         try {
             const result = await generateTestFromDocument({
                 documentDataUri,
@@ -159,6 +191,12 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
             e.dataTransfer.clearData();
         }
     };
+    
+    const getButtonText = () => {
+        if (isLoading) return generationSteps[loadingStep];
+        if (isParsing) return parsingSteps[loadingStep];
+        return 'Generate Test';
+    }
 
     return (
         <div className="w-full max-w-2xl mx-auto flex-grow flex items-center">
@@ -209,9 +247,9 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 <SelectContent>
                                     <SelectItem value="multiple choice"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> Multiple Choice</div></SelectItem>
                                     <SelectItem value="fill-in-the-blank"><div className="flex items-center gap-2"><Baseline className="w-4 h-4" /> Fill-in-the-Blank</div></SelectItem>
-                                    <SelectItem value="theory"><div className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Theory</div></SelectItem>
+                                    <SelectItem value="theory"><div className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Open-Ended</div></SelectItem>
                                     <SelectItem value="true or false"><div className="flex items-center gap-2"><CheckSquare className="w-4 h-4" /> True or False</div></SelectItem>
-                                    <SelectItem value="all"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> All</div></SelectItem>
+                                    <SelectItem value="all"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> All Types</div></SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -243,14 +281,14 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                             </Select>
                         </div>
                          <div className="space-y-2">
-                            <Label htmlFor="question-source">Source</Label>
+                            <Label htmlFor="question-source">Question Source</Label>
                             <Select value={settings.questionSource} onValueChange={(value) => setSettings({ ...settings, questionSource: value as TestSettings['questionSource'] })}>
                                 <SelectTrigger id="question-source" className="w-full">
                                     <SelectValue placeholder="Select source" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="strict"><div className="flex items-center gap-2"><FileText className="w-4 h-4" /> Strictly from Document</div></SelectItem>
-                                    <SelectItem value="formed"><div className="flex items-center gap-2"><FileJson className="w-4 h-4" /> Formed from Document</div></SelectItem>
+                                    <SelectItem value="formed"><div className="flex items-center gap-2"><FileJson className="w-4 h-4" /> Inspired by Document</div></SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -284,8 +322,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 </CardContent>
                 <CardFooter>
                     <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
-                        {isLoading || isParsing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                        {isLoading ? 'AI is generating questions...' : isParsing ? 'Reading your document...' : 'Generate Test'}
+                        {(isLoading || isParsing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {getButtonText()}
                     </Button>
                 </CardFooter>
             </Card>

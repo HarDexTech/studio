@@ -18,12 +18,20 @@ type TestViewProps = {
     onTestFinished: (results: TestResult[]) => void;
 };
 
+const validationSteps = [
+    'Analyzing your answer...',
+    'Comparing with the document...',
+    'Finalizing feedback...',
+    'Almost there...',
+];
+
 export function TestView({ questions, documentText, settings, onTestFinished }: TestViewProps) {
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
     const [results, setResults] = useState<TestResult[]>([]);
     const [currentResult, setCurrentResult] = useState<ValidateUserAnswerOutput | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [loadingStep, setLoadingStep] = useState(0);
     const [isAnswered, setIsAnswered] = useState(false);
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
 
@@ -32,7 +40,6 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
 
      useEffect(() => {
         if (timeLeft === 0) {
-            // Add all remaining questions as skipped
             const remainingResults = questions.slice(currentQuestionIndex).map(q => ({
                 question: q,
                 userAnswer: '',
@@ -52,14 +59,24 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
 
 
     useEffect(() => {
-        // Reset state for new question
         setUserAnswer('');
         setCurrentResult(null);
         setIsAnswered(false);
     }, [currentQuestionIndex]);
+    
+    useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if (isLoading) {
+            interval = setInterval(() => {
+                setLoadingStep(prev => (prev + 1) % validationSteps.length);
+            }, 2000);
+        }
+        return () => clearInterval(interval);
+    }, [isLoading]);
 
     const handleAnswerSubmit = async () => {
         setIsLoading(true);
+        setLoadingStep(0);
         try {
             const validationResult = await validateUserAnswer({
                 documentContent: documentText,
@@ -161,7 +178,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                           </Button>
                           <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
                               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                              {isLoading ? 'Validating...' : 'Submit Answer'}
+                              {isLoading ? validationSteps[loadingStep] : 'Submit Answer'}
                           </Button>
                         </>
                     ) : (
