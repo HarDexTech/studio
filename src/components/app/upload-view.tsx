@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
-import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
+import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ import type { TestSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type UploadViewProps = {
-    onTestGenerated: (questions: string[], documentText: string, settings: TestSettings) => void;
+    onTestGenerated: (firstQuestion: string, documentText: string, documentDataUri: string, settings: TestSettings) => void;
 };
 
 const parsingSteps = [
@@ -27,9 +27,8 @@ const parsingSteps = [
 
 const generationSteps = [
     'Warming up the AI...',
-    'Reading your document...',
-    'Crafting your questions...',
-    'Adding the final touches...',
+    'Crafting your first question...',
+    'Let the games begin...',
 ];
 
 
@@ -51,53 +50,6 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const [isParsing, setIsParsing] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    
-    const [preGeneratedQuestions, setPreGeneratedQuestions] = useState<string[] | null>(null);
-    const [isGeneratingInBackground, setIsGeneratingInBackground] = useState(false);
-    const generationControllerRef = useRef<AbortController | null>(null);
-    
-    const triggerBackgroundGeneration = useCallback(async (currentSettings: TestSettings, docUri: string) => {
-        if (generationControllerRef.current) {
-            generationControllerRef.current.abort();
-        }
-        generationControllerRef.current = new AbortController();
-        const { signal } = generationControllerRef.current;
-
-        setIsGeneratingInBackground(true);
-        setPreGeneratedQuestions(null);
-
-        try {
-            const result = await generateTestFromDocument({
-                documentDataUri: docUri,
-                ...currentSettings
-            });
-
-            if (signal.aborted) return;
-            
-            if (result.testQuestions && result.testQuestions.length > 0) {
-                setPreGeneratedQuestions(result.testQuestions);
-            } else {
-                setPreGeneratedQuestions(null);
-            }
-        } catch (error: any) {
-            if (error.name !== 'AbortError') {
-                 console.error("Background generation failed:", error);
-                 setPreGeneratedQuestions(null);
-            }
-        } finally {
-            if (!signal.aborted) {
-                setIsGeneratingInBackground(false);
-            }
-        }
-    }, []);
-
-    useEffect(() => {
-        if (documentDataUri) {
-            triggerBackgroundGeneration(settings, documentDataUri);
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [settings, documentDataUri]);
-
 
     useEffect(() => {
         let interval: NodeJS.Timeout;
@@ -122,7 +74,6 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setLoadingStep(0);
         setDocumentDataUri(null);
         setDocumentText(null);
-        setPreGeneratedQuestions(null);
 
         const dataUriReader = new FileReader();
         dataUriReader.readAsDataURL(selectedFile);
@@ -174,8 +125,6 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setFile(null);
         setDocumentDataUri(null);
         setDocumentText(null);
-        setPreGeneratedQuestions(null);
-        setIsGeneratingInBackground(false);
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
         }
@@ -189,25 +138,20 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
 
         setIsLoading(true);
 
-        if (preGeneratedQuestions && !isGeneratingInBackground) {
-            onTestGenerated(preGeneratedQuestions, documentText, settings);
-            setIsLoading(false);
-            return;
-        }
-
         try {
-            const result = await generateTestFromDocument({
+            const result = await generateSingleTestQuestion({
                 documentDataUri,
-                ...settings
+                ...settings,
+                existingQuestions: []
             });
-            if (result.testQuestions && result.testQuestions.length > 0) {
-                onTestGenerated(result.testQuestions, documentText, settings);
+            if (result.question) {
+                onTestGenerated(result.question, documentText, documentDataUri, settings);
             } else {
-                handleError("The AI couldn't generate questions from this document. Please try another one.");
+                handleError("The AI couldn't generate a question from this document. Please try another one.");
             }
         } catch (error) {
             console.error(error);
-            handleError('An unexpected error occurred while generating the test.');
+            handleError('An unexpected error occurred while generating the first question.');
         } finally {
             setIsLoading(false);
         }
@@ -240,8 +184,6 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const getButtonText = () => {
         if (isLoading) return generationSteps[loadingStep];
         if (isParsing) return parsingSteps[loadingStep];
-        if (isGeneratingInBackground) return "Updating questions in background...";
-        if (preGeneratedQuestions) return 'Start Test Now';
         return 'Generate Test';
     }
 
@@ -306,7 +248,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 id="num-questions"
                                 type="number"
                                 value={settings.numberOfQuestions}
-                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: parseInt(e.target.value, 10) || 1 })}
+                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: Math.max(1, parseInt(e.target.value, 10) || 1) })}
                                 min="1"
                                 max="20"
                                 className="w-full"
@@ -369,7 +311,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 </CardContent>
                 <CardFooter>
                     <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
-                        {(isLoading || isParsing || isGeneratingInBackground) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {(isLoading || isParsing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {getButtonText()}
                     </Button>
                 </CardFooter>
