@@ -41,10 +41,10 @@ const prompt = ai.definePrompt({
 You will generate {{numberOfQuestions}} {{questionType}} questions with a genuine {{difficulty}} difficulty level based on the content of the uploaded document.
 - 'easy' questions should be straightforward recall from the text.
 - 'medium' questions should require some interpretation or connection of ideas.
-- 'hard' questions should require deep understanding, synthesis of multiple points, or application of knowledge.
+- 'hard' questions should require deep understanding, synthesis, of multiple points, or application of knowledge.
 
 Your instructions for question generation source are as follows:
-{{#if (eq questionSource "strict")}}
+{{#if isStrict}}
 The questions and their answers must be taken *strictly* and *literally* from the text.
 {{else}}
 The questions should be *formed from* the document's content, allowing for rephrasing, synthesis, and conceptual understanding questions related to the topics.
@@ -64,7 +64,8 @@ const generateTestFromDocumentFlow = ai.defineFlow(
     outputSchema: GenerateTestFromDocumentOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const isStrict = input.questionSource === 'strict';
+    const {output} = await prompt({...input, isStrict});
     return output!;
   }
 );
