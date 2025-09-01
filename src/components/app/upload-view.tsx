@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
 import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
@@ -52,6 +52,53 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     
+    // State for pre-generation
+    const [preGeneratedQuestions, setPreGeneratedQuestions] = useState<string[] | null>(null);
+    const [isGeneratingInBackground, setIsGeneratingInBackground] = useState(false);
+    const generationControllerRef = useRef<AbortController | null>(null);
+    
+    // Function to trigger background generation
+    const triggerBackgroundGeneration = useCallback(async (currentSettings: TestSettings, docUri: string, docText: string) => {
+        if (generationControllerRef.current) {
+            generationControllerRef.current.abort(); // Cancel any ongoing generation
+        }
+        generationControllerRef.current = new AbortController();
+        const { signal } = generationControllerRef.current;
+
+        setIsGeneratingInBackground(true);
+        try {
+            const result = await generateTestFromDocument({
+                documentDataUri: docUri,
+                ...currentSettings
+            });
+
+            if (signal.aborted) return;
+            
+            if (result.testQuestions && result.testQuestions.length > 0) {
+                setPreGeneratedQuestions(result.testQuestions);
+            } else {
+                setPreGeneratedQuestions(null);
+            }
+        } catch (error: any) {
+            if (error.name !== 'AbortError') {
+                 console.error("Background generation failed:", error);
+                 setPreGeneratedQuestions(null);
+            }
+        } finally {
+            if (!signal.aborted) {
+                setIsGeneratingInBackground(false);
+            }
+        }
+    }, []);
+
+    // Effect to trigger regeneration when settings change
+    useEffect(() => {
+        if (documentDataUri && documentText !== null) {
+            triggerBackgroundGeneration(settings, documentDataUri, documentText);
+        }
+    }, [settings, documentDataUri, documentText, triggerBackgroundGeneration]);
+
+
     useEffect(() => {
         let interval: NodeJS.Timeout;
         if (isLoading) {
@@ -73,10 +120,14 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setFile(selectedFile);
         setIsParsing(true);
         setLoadingStep(0);
+        setPreGeneratedQuestions(null); // Reset pre-generated questions
 
         const dataUriReader = new FileReader();
         dataUriReader.readAsDataURL(selectedFile);
-        dataUriReader.onload = () => setDocumentDataUri(dataUriReader.result as string);
+        dataUriReader.onload = (e) => {
+             const dataUri = e.target?.result as string;
+             setDocumentDataUri(dataUri);
+        }
         dataUriReader.onerror = () => handleError('Could not read file.');
 
         try {
@@ -114,6 +165,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 }
                 setDocumentText(text);
                 setIsParsing(false);
+                // Initial generation is now handled by the useEffect watching documentDataUri and documentText
             };
         } catch (error) {
             handleError('An error occurred during file processing.');
@@ -127,36 +179,33 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setFile(null);
         setDocumentDataUri(null);
         setDocumentText(null);
+        setPreGeneratedQuestions(null);
+        setIsGeneratingInBackground(false);
     };
 
     const handleGenerateTest = async () => {
-        if (!documentDataUri) {
-            toast({ variant: 'destructive', title: "No file selected", description: "Please upload a document to generate a test." });
+        if (!documentDataUri || documentText === null) {
+            toast({ variant: 'destructive', title: "No file selected", description: "Please upload and process a document first." });
             return;
-        }
-        if (isParsing) {
-            toast({ title: "Please wait", description: "The document is still being processed." });
-            return;
-        }
-        if (!documentText) {
-             toast({
-                title: "No Text Content",
-                description: "Could not extract text from the document. Answer validation will be skipped.",
-            });
         }
 
         setIsLoading(true);
-        setLoadingStep(0);
+
+        // If we have pre-generated questions and not currently generating, use them
+        if (preGeneratedQuestions && !isGeneratingInBackground) {
+            onTestGenerated(preGeneratedQuestions, documentText, settings);
+            setIsLoading(false);
+            return;
+        }
+
+        // Fallback to generating on the spot if still generating or pre-generation failed
         try {
             const result = await generateTestFromDocument({
                 documentDataUri,
-                questionType: settings.questionType,
-                numberOfQuestions: settings.numberOfQuestions,
-                difficulty: settings.difficulty,
-                questionSource: settings.questionSource,
+                ...settings
             });
             if (result.testQuestions && result.testQuestions.length > 0) {
-                onTestGenerated(result.testQuestions, documentText || '', settings);
+                onTestGenerated(result.testQuestions, documentText, settings);
             } else {
                 handleError("The AI couldn't generate questions from this document. Please try another one.");
             }
@@ -195,6 +244,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const getButtonText = () => {
         if (isLoading) return generationSteps[loadingStep];
         if (isParsing) return parsingSteps[loadingStep];
+        if (isGeneratingInBackground) return "Updating questions in background...";
+        if (preGeneratedQuestions) return 'Start Test Now';
         return 'Generate Test';
     }
 
@@ -322,7 +373,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 </CardContent>
                 <CardFooter>
                     <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
-                        {(isLoading || isParsing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {(isLoading || isParsing || isGeneratingInBackground) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {getButtonText()}
                     </Button>
                 </CardFooter>
