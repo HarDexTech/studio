@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer } from 'lucide-react';
+import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog } from 'lucide-react';
 import type { TestSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -29,6 +29,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         numberOfQuestions: 5,
         timerEnabled: false,
         timerDuration: 10,
+        difficulty: 'medium',
     });
     const [isLoading, setIsLoading] = useState(false);
     const [isParsing, setIsParsing] = useState(false);
@@ -118,6 +119,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 documentDataUri,
                 questionType: settings.questionType,
                 numberOfQuestions: settings.numberOfQuestions,
+                difficulty: settings.difficulty,
             });
             if (result.testQuestions && result.testQuestions.length > 0) {
                 onTestGenerated(result.testQuestions, documentText || '', settings);
@@ -223,6 +225,19 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 className="w-full"
                             />
                         </div>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="difficulty">Difficulty Level</Label>
+                        <Select value={settings.difficulty} onValueChange={(value) => setSettings({ ...settings, difficulty: value as TestSettings['difficulty'] })}>
+                            <SelectTrigger id="difficulty" className="w-full">
+                                <SelectValue placeholder="Select difficulty" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="easy"><div className="flex items-center gap-2"><Brain className="w-4 h-4" /> Easy</div></SelectItem>
+                                <SelectItem value="medium"><div className="flex items-center gap-2"><BrainCog className="w-4 h-4" /> Medium</div></SelectItem>
+                                <SelectItem value="hard"><div className="flex items-center gap-2"><BrainCircuit className="w-4 h-4" /> Hard</div></SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
                      <div className="space-y-4">
                         <div className="flex items-center justify-between rounded-lg border p-4">

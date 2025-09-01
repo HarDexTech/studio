@@ -18,6 +18,7 @@ const GenerateTestFromDocumentInputSchema = z.object({
     ),
   questionType: z.enum(['multiple choice', 'fill-in-the-blank', 'theory', 'true or false', 'all']).describe('The type of questions for the generated test.'),
   numberOfQuestions: z.number().min(1).max(20).default(5).describe('The number of questions to generate.'),
+  difficulty: z.enum(['easy', 'medium', 'hard']).describe('The difficulty level of the questions.'),
 });
 export type GenerateTestFromDocumentInput = z.infer<typeof GenerateTestFromDocumentInputSchema>;
 
@@ -36,7 +37,7 @@ const prompt = ai.definePrompt({
   output: {schema: GenerateTestFromDocumentOutputSchema},
   prompt: `You are a test generator that creates tests from uploaded documents.
 
-You will generate {{numberOfQuestions}} {{questionType}} questions based on the content of the uploaded document.
+You will generate {{numberOfQuestions}} {{questionType}} questions with {{difficulty}} difficulty based on the content of the uploaded document.
 
 Make sure the answers are only correct only if the answer the user enters is also the same as the answer in the document
 

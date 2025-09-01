@@ -3,6 +3,7 @@ export interface TestSettings {
   numberOfQuestions: number;
   timerEnabled: boolean;
   timerDuration: number; // in minutes
+  difficulty: 'easy' | 'medium' | 'hard';
 }
 
 export interface TestResult {
