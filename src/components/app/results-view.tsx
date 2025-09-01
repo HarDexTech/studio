@@ -55,7 +55,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
             head: [tableColumn],
             body: tableRows,
             startY: 40,
-            headStyles: { fillColor: [42, 157, 143] },
+            headStyles: { fillColor: [44, 43, 60] },
             styles: { cellPadding: 2, fontSize: 8 },
             columnStyles: {
                 0: { cellWidth: 10 },
@@ -82,7 +82,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                              <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[200px]">
                                 <PieChart>
                                     <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
-                                    <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5}>
+                                    <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5} stroke="hsl(var(--card))">
                                         {chartData.map((entry, index) => (
                                             <Cell key={`cell-${index}`} fill={entry.fill} />
                                         ))}
@@ -91,7 +91,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                             </ChartContainer>
                         </div>
                         <div className="text-left">
-                            <p className="text-6xl font-bold text-primary">{Math.round(scorePercentage)}%</p>
+                            <p className="text-6xl font-bold" style={{color: 'hsl(var(--chart-2))'}}>{Math.round(scorePercentage)}%</p>
                             <p className="text-2xl text-muted-foreground font-semibold">{correctAnswers} / {totalQuestions} Correct</p>
                         </div>
                     </div>
@@ -102,13 +102,13 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                             {results.map((result, index) => (
                                 <AccordionItem value={`item-${index}`} key={index}>
                                     <AccordionTrigger>
-                                        <div className="flex items-center gap-3">
+                                        <div className="flex items-center gap-3 w-full">
                                             {result.isCorrect ? (
-                                                <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0" />
+                                                <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
                                             ) : (
-                                                <XCircle className="h-5 w-5 text-red-600 flex-shrink-0" />
+                                                <XCircle className="h-5 w-5 text-destructive flex-shrink-0" />
                                             )}
-                                            <span className="truncate">Question {index + 1}: {result.question}</span>
+                                            <span className="truncate flex-1 text-left">Question {index + 1}: {result.question}</span>
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="space-y-3 pl-8">
@@ -121,7 +121,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                     </div>
 
                     <div className="flex flex-wrap justify-center gap-4">
-                        <Button onClick={onStartNew} className="bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
+                        <Button onClick={onStartNew} size="lg">
                             Take a New Test
                         </Button>
                         <Button onClick={handleDownloadPdf} variant="outline" size="lg">

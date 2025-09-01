@@ -43,9 +43,12 @@ You will generate {{numberOfQuestions}} {{questionType}} questions with a genuin
 - 'medium' questions should require some interpretation or connection of ideas.
 - 'hard' questions should require deep understanding, synthesis of multiple points, or application of knowledge.
 
-Your instructions for question generation source are: {{questionSource}}.
-If the source is 'strict', the questions and their answers must be taken *strictly* and *literally* from the text.
-If the source is 'formed', the questions should be *formed from* the document's content, allowing for rephrasing, synthesis, and conceptual understanding questions related to the topics.
+Your instructions for question generation source are as follows:
+{{#if (eq questionSource "strict")}}
+The questions and their answers must be taken *strictly* and *literally* from the text.
+{{else}}
+The questions should be *formed from* the document's content, allowing for rephrasing, synthesis, and conceptual understanding questions related to the topics.
+{{/if}}
 
 Make sure the answers are only correct if the answer the user enters is also the same as the answer in the document.
 

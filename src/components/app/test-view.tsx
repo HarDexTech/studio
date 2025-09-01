@@ -32,7 +32,14 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
 
      useEffect(() => {
         if (timeLeft === 0) {
-            onTestFinished(results);
+            // Add all remaining questions as skipped
+            const remainingResults = questions.slice(currentQuestionIndex).map(q => ({
+                question: q,
+                userAnswer: '',
+                isCorrect: false,
+                feedback: "Time ran out and this question was skipped.",
+            }));
+            onTestFinished([...results, ...remainingResults]);
         }
         if (!timeLeft) return;
 
@@ -41,7 +48,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, results]);
+    }, [timeLeft, onTestFinished, results, questions, currentQuestionIndex]);
 
 
     useEffect(() => {
@@ -80,13 +87,13 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
             isCorrect: false,
             feedback: "This question was skipped.",
         };
-        setResults(prev => [...prev, skippedResult]);
+        const updatedResults = [...results, skippedResult];
+        setResults(updatedResults);
         
         if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
-            // This was the last question, so we need to add the skipped result and then finish.
-            onTestFinished([...results, skippedResult]);
+            onTestFinished(updatedResults);
         }
     };
 
@@ -106,10 +113,10 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
 
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center">
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-4 gap-4">
                 <Progress value={progress} className="w-full" />
                 {timeLeft !== null && (
-                    <div className="flex items-center gap-2 ml-4 text-lg font-semibold text-primary">
+                    <div className="flex items-center gap-2 text-lg font-semibold text-primary shrink-0">
                         <Timer className="h-5 w-5" />
                         <span>{formatTime(timeLeft)}</span>
                     </div>
@@ -128,16 +135,16 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                         value={userAnswer}
                         onChange={(e) => setUserAnswer(e.target.value)}
                         rows={5}
-                        disabled={isAnswered}
+                        disabled={isAnswered || isLoading}
                     />
                     {isAnswered && currentResult && (
-                         <Alert variant={currentResult.isCorrect ? 'default' : 'destructive'} className={currentResult.isCorrect ? 'border-green-500' : 'border-red-500'}>
+                         <Alert variant={currentResult.isCorrect ? 'default' : 'destructive'} className={currentResult.isCorrect ? 'border-green-500/50 bg-green-500/10' : 'border-destructive/50'}>
                             {currentResult.isCorrect ? (
-                                <CheckCircle2 className="h-4 w-4 text-green-600" />
+                                <CheckCircle2 className="h-4 w-4 text-green-500" />
                             ) : (
-                                <XCircle className="h-4 w-4 text-red-600" />
+                                <XCircle className="h-4 w-4 text-destructive" />
                             )}
-                            <AlertTitle className={currentResult.isCorrect ? 'text-green-700' : 'text-red-700'}>
+                            <AlertTitle className={currentResult.isCorrect ? 'text-green-400' : 'text-destructive'}>
                                 {currentResult.isCorrect ? 'Correct!' : 'Incorrect'}
                             </AlertTitle>
                             <AlertDescription>
@@ -149,7 +156,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                 <CardFooter className="flex flex-col-reverse sm:flex-row gap-2 justify-between">
                     {!isAnswered ? (
                         <>
-                          <Button onClick={handleSkip} variant="outline" className="w-full sm:w-auto">
+                          <Button onClick={handleSkip} variant="outline" className="w-full sm:w-auto" disabled={isLoading}>
                             Skip
                           </Button>
                           <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
@@ -158,7 +165,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                           </Button>
                         </>
                     ) : (
-                        <Button onClick={handleNext} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
+                        <Button onClick={handleNext} className="w-full">
                             {currentQuestionIndex < questions.length - 1 ? 'Next Question' : 'Finish Test'}
                         </Button>
                     )}
