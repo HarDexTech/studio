@@ -119,15 +119,17 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         arrayBufferReader.onerror = () => handleError('Could not read file for text extraction.');
     };
     
-    const handleError = (message: string) => {
-        toast({ variant: 'destructive', title: 'Error', description: message });
+    const handleError = (message: string, title: string = 'Error') => {
+        toast({ variant: 'destructive', title: title, description: message });
         setIsLoading(false);
         setIsParsing(false);
-        setFile(null);
-        setDocumentDataUri(null);
-        setDocumentText(null);
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
+        if (title !== 'AI Service Unavailable') {
+            setFile(null);
+            setDocumentDataUri(null);
+            setDocumentText(null);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
         }
     };
 
@@ -152,7 +154,13 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
             }
         } catch (error) {
             console.error(error);
-            handleError('An unexpected error occurred while generating the test.');
+            const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+            const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
+            if (isServiceUnavailable) {
+                handleError('The AI model is currently overloaded. Please try again in a moment.', 'AI Service Unavailable');
+            } else {
+                handleError('An unexpected error occurred while generating the test.');
+            }
         } finally {
             setIsLoading(false);
         }

@@ -10,7 +10,6 @@ import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, CheckCircle2, XCircle, Timer, Hourglass } from 'lucide-react';
-import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
@@ -26,8 +25,8 @@ const validationSteps = [
     'Finalizing feedback...',
 ];
 
-export function TestView({ questions: initialQuestions, documentText, settings, onTestFinished }: TestViewProps) {
-    const [questions, setQuestions] = useState<string[]>(initialQuestions);
+export function TestView({ questions, documentText, settings, onTestFinished }: TestViewProps) {
+    const { toast } = useToast();
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
     const [results, setResults] = useState<TestResult[]>([]);
@@ -39,7 +38,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
     const currentQuestion = questions[currentQuestionIndex];
-    const progress = ((currentQuestionIndex) / settings.numberOfQuestions) * 100;
+    const progress = ((currentQuestionIndex) / questions.length) * 100;
 
      useEffect(() => {
         if (!settings.timerEnabled) return;
@@ -54,7 +53,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
                     feedback: "Time ran out and this question was skipped.",
                 });
             }
-            const remainingCount = settings.numberOfQuestions - finalResults.length;
+            const remainingCount = questions.length - finalResults.length;
             for(let i=0; i < remainingCount; i++) {
                 finalResults.push({
                     question: `Question ${finalResults.length + 1}`,
@@ -74,7 +73,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, settings.numberOfQuestions, isLoading]);
+    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, questions.length, isLoading]);
 
 
     useEffect(() => {
@@ -108,10 +107,21 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
             setIsAnswered(true);
         } catch (error) {
             console.error(error);
-            const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer. Please try again." };
-            setCurrentResult(errorResult);
-            setResults(prev => [...prev, errorResult]);
-            setIsAnswered(true);
+            const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+            const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
+
+            if (isServiceUnavailable) {
+                toast({
+                    variant: 'destructive',
+                    title: 'AI Service Unavailable',
+                    description: 'The AI model is currently overloaded. Please try again in a moment.',
+                });
+            } else {
+                 const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer. Please try again." };
+                 setCurrentResult(errorResult);
+                 setResults(prev => [...prev, errorResult]);
+                 setIsAnswered(true);
+            }
         } finally {
             setIsLoading(false);
         }
@@ -126,7 +136,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
         };
         setResults(prev => [...prev, skippedResult]);
         
-        if (currentQuestionIndex < settings.numberOfQuestions - 1) {
+        if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
             onTestFinished([...results, skippedResult]);
@@ -134,7 +144,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
     };
 
     const handleNext = () => {
-        if (currentQuestionIndex < settings.numberOfQuestions - 1) {
+        if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
             onTestFinished(results);
@@ -165,7 +175,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
             <Card className="w-full animate-in fade-in-50 duration-500" key={currentQuestionIndex}>
                 <CardHeader>
                     <CardTitle className="text-2xl font-headline">
-                        Question {currentQuestionIndex + 1} of {settings.numberOfQuestions}
+                        Question {currentQuestionIndex + 1} of {questions.length}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -206,7 +216,7 @@ export function TestView({ questions: initialQuestions, documentText, settings, 
                         </>
                     ) : (
                         <Button onClick={handleNext} className="w-full">
-                             {currentQuestionIndex < settings.numberOfQuestions - 1 ? 'Next Question' : 'Finish Test'}
+                             {currentQuestionIndex < questions.length - 1 ? 'Next Question' : 'Finish Test'}
                         </Button>
                     )}
                 </CardFooter>
