@@ -10,6 +10,8 @@ import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Loader2, CheckCircle2, XCircle, Timer, Hourglass } from 'lucide-react';
+import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
+import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
     questions: string[];
@@ -24,7 +26,8 @@ const validationSteps = [
     'Finalizing feedback...',
 ];
 
-export function TestView({ questions, documentText, settings, onTestFinished }: TestViewProps) {
+export function TestView({ questions: initialQuestions, documentText, settings, onTestFinished }: TestViewProps) {
+    const [questions, setQuestions] = useState<string[]>(initialQuestions);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
     const [results, setResults] = useState<TestResult[]>([]);
@@ -36,7 +39,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
     const currentQuestion = questions[currentQuestionIndex];
-    const progress = ((currentQuestionIndex + 1) / settings.numberOfQuestions) * 100;
+    const progress = ((currentQuestionIndex) / settings.numberOfQuestions) * 100;
 
      useEffect(() => {
         if (!settings.timerEnabled) return;
@@ -98,6 +101,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                 documentContent: documentText,
                 question: currentQuestion,
                 userAnswer: userAnswer,
+                questionSource: settings.questionSource,
             });
             setCurrentResult(validationResult);
             setResults(prev => [...prev, { question: currentQuestion, userAnswer, ...validationResult }]);

@@ -17,6 +17,7 @@ const ValidateUserAnswerInputSchema = z.object({
     .describe('The complete text content of the study document.'),
   question: z.string().describe('The question asked in the test.'),
   userAnswer: z.string().describe('The answer provided by the user.'),
+  questionSource: z.enum(['strict', 'formed']).describe('The source of the questions.'),
 });
 export type ValidateUserAnswerInput = z.infer<typeof ValidateUserAnswerInputSchema>;
 
@@ -32,9 +33,9 @@ export async function validateUserAnswer(input: ValidateUserAnswerInput): Promis
 
 const prompt = ai.definePrompt({
   name: 'validateUserAnswerPrompt',
-  input: {schema: ValidateUserAnswerInputSchema},
+  input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
   output: {schema: ValidateUserAnswerOutputSchema},
-  prompt: `You are an expert educator and an extremely strict evaluator. Your task is to validate a student's answer to a question based *only* on the provided Study Document Content. You must not use any external knowledge whatsoever.
+  prompt: `You are an expert educator and evaluator. Your task is to validate a student's answer to a question based on the provided Study Document Content.
 
 Study Document Content:
 \`\`\`
@@ -47,19 +48,32 @@ Question:
 User's Answer:
 "{{{userAnswer}}}"
 
-Instructions for Evaluation:
-1.  **Analyze the Document**: Carefully read the "Study Document Content". This is the only source of truth.
-2.  **Evaluate the Answer**: Compare the "User's Answer" to the information in the document. The user's answer must be directly and explicitly supported by or be a literal match to the content in the document to be considered correct.
-3.  **Strictness is Key**: Do not infer meaning, do not accept answers that are merely "close" or "related" if they are not explicitly stated in the text. If the user's answer includes information not present in the document, it is incorrect. If the question requires a specific term from the document, the user must provide it.
-4.  **Set 'isCorrect'**:
+{{#if isStrict}}
+Instructions for Evaluation (Strict Mode):
+1.  **Role**: You are an extremely strict evaluator. You must not use any external knowledge whatsoever.
+2.  **Analyze the Document**: Carefully read the "Study Document Content". This is the only source of truth.
+3.  **Evaluate the Answer**: Compare the "User's Answer" to the information in the document. The user's answer must be directly and explicitly supported by or be a literal match to the content in the document to be considered correct.
+4.  **Strictness is Key**: Do not infer meaning, do not accept answers that are merely "close" or "related" if they are not explicitly stated in the text. If the user's answer includes information not present in the document, it is incorrect. If the question requires a specific term from the document, the user must provide it.
+5.  **Set 'isCorrect'**:
     *   Set to \`true\` if, and only if, the answer is unequivocally and literally correct according to the document.
     *   Set to \`false\` if the answer is incorrect, partially correct, contains outside information, or is not found in the document.
-5.  **Provide Feedback**:
-    *   If correct, briefly confirm it and state the correct fact from the document.
-    *   If incorrect, explain clearly and concisely why it is wrong, citing the correct information directly from the document. For example: "Incorrect. The document states that..."
-    *   Keep feedback brief and to the point.
+{{else}}
+Instructions for Evaluation (Formed Mode):
+1.  **Role**: You are an expert educator. Your goal is to assess conceptual understanding.
+2.  **Analyze the Document**: Use the "Study Document Content" as the primary source of truth for the core concepts.
+3.  **Evaluate the Answer**: Assess if the "User's Answer" is conceptually and factually correct based on the topics presented in the document. The answer does not need to be a literal quote from the text, but it must be consistent with the information and principles within it. You can use your general knowledge to evaluate the correctness of the answer, as long as it does not contradict the document.
+4.  **Set 'isCorrect'**:
+    *   Set to \`true\` if the answer demonstrates a correct understanding of the concept as it relates to the document's content.
+    *   Set to \`false\` if the answer is factually incorrect, misunderstands the concept, or contradicts the document.
+{{/if}}
 
-Your evaluation must be as strict as possible. Do not use external knowledge.`,
+Common Instructions:
+1.  **Provide Feedback**:
+    *   If correct, briefly confirm it and state the correct fact. Example: "Correct. The document states that..." or "Correct. Your answer accurately reflects the concept of..."
+    *   If incorrect, explain clearly and concisely why it is wrong, citing the correct information. For example: "Incorrect. The document states that..." or "Incorrect. The concept is actually..."
+    *   Keep feedback brief and to the point.
+2.  **Final Check**: Your evaluation must be consistent with the selected mode (Strict or Formed).
+`,
 });
 
 const validateUserAnswerFlow = ai.defineFlow(
@@ -69,7 +83,8 @@ const validateUserAnswerFlow = ai.defineFlow(
     outputSchema: ValidateUserAnswerOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const isStrict = input.questionSource === 'strict';
+    const {output} = await prompt({...input, isStrict});
     return output!;
   }
 );
