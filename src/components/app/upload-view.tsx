@@ -257,9 +257,9 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 id="num-questions"
                                 type="number"
                                 value={settings.numberOfQuestions}
-                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: Math.min(20, Math.max(1, parseInt(e.target.value, 10) || 1)) })}
+                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: Math.min(50, Math.max(1, parseInt(e.target.value, 10) || 1)) })}
                                 min="1"
-                                max="20"
+                                max="50"
                                 className="w-full"
                             />
                         </div>
@@ -279,8 +279,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                             </Select>
                         </div>
                          <div className="space-y-2">
-                            <Label htmlFor="question-source">Question Source</Label>
-                            <Select value={settings.questionSource} onValueChange={(value) => setSettings({ ...settings, questionSource: value as TestSettings['questionSource'] })}>
+                            <Label htmlFor="question-source">Question Source</Label>                            <Select value={settings.questionSource} onValueChange={(value) => setSettings({ ...settings, questionSource: value as TestSettings['questionSource'] })}>
                                 <SelectTrigger id="question-source" className="w-full">
                                     <SelectValue placeholder="Select source" />
                                 </SelectTrigger>
