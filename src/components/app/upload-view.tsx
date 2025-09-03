@@ -257,7 +257,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 id="num-questions"
                                 type="number"
                                 value={settings.numberOfQuestions}
-                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                                onChange={(e) => setSettings({ ...settings, numberOfQuestions: Math.min(20, Math.max(1, parseInt(e.target.value, 10) || 1)) })}
                                 min="1"
                                 max="20"
                                 className="w-full"
