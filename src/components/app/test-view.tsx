@@ -45,22 +45,25 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
 
         if (timeLeft === 0) {
             const finalResults = [...results];
-            if (results.length === currentQuestionIndex) {
-                 finalResults.push({
-                    question: currentQuestion,
-                    userAnswer: '',
-                    isCorrect: false,
-                    feedback: "Time ran out and this question was skipped.",
-                });
-            }
-            const remainingCount = questions.length - finalResults.length;
-            for(let i=0; i < remainingCount; i++) {
-                finalResults.push({
-                    question: `Question ${finalResults.length + 1}`,
-                    userAnswer: '',
-                    isCorrect: false,
-                    feedback: "Time ran out before reaching this question.",
-                });
+             if (results.length < questions.length) {
+                // Add skipped result for the current question
+                if (!results.find(r => r.question === currentQuestion)) {
+                    finalResults.push({
+                        question: currentQuestion,
+                        userAnswer: '',
+                        isCorrect: false,
+                        feedback: "Time ran out and this question was skipped.",
+                    });
+                }
+                // Add skipped results for all remaining questions
+                for (let i = currentQuestionIndex + 1; i < questions.length; i++) {
+                    finalResults.push({
+                        question: questions[i],
+                        userAnswer: '',
+                        isCorrect: false,
+                        feedback: "Time ran out before reaching this question.",
+                    });
+                }
             }
             onTestFinished(finalResults);
         }
@@ -73,7 +76,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, questions.length, isLoading]);
+    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, questions, isLoading]);
 
 
     useEffect(() => {
@@ -117,7 +120,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
                     description: 'The AI model is currently overloaded. Please try again in a moment.',
                 });
             } else {
-                 const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer. Please try again." };
+                 const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer due to an error." };
                  setCurrentResult(errorResult);
                  setResults(prev => [...prev, errorResult]);
                  setIsAnswered(true);
