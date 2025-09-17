@@ -17,7 +17,7 @@ const GenerateTestFromDocumentInputSchema = z.object({
       "The study document (PDF, Word, PPTX) as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
     ),
   questionType: z.enum(['multiple choice', 'fill-in-the-blank', 'theory', 'true or false', 'all']).describe('The type of questions for the generated test.'),
-  numberOfQuestions: z.number().min(1).max(50).default(5).describe('The number of questions to generate.'),
+  numberOfQuestions: z.number().min(1).max(50).describe('The number of questions to generate.'),
   difficulty: z.enum(['easy', 'medium', 'hard']).describe('The difficulty level of the questions.'),
   questionSource: z.enum(['strict', 'formed']).describe('The source of the questions.'),
 });
