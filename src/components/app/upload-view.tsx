@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import Image from 'next/image';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
 import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
@@ -205,16 +204,6 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                     <CardDescription className="text-center">Upload your study material and let AI do the rest.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="rounded-lg overflow-hidden">
-                        <Image
-                            src="https://picsum.photos/seed/studying/600/300"
-                            alt="An illustration of a person studying."
-                            width={600}
-                            height={300}
-                            className="w-full h-auto object-cover"
-                            data-ai-hint="study education"
-                        />
-                    </div>
                     <div
                         className={cn(
                             "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors",
