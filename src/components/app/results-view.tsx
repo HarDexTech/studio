@@ -21,12 +21,12 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
     const scorePercentage = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
 
     const chartData = [
-        { name: 'Correct', value: correctAnswers, fill: 'hsl(var(--chart-2))' },
+        { name: 'Correct', value: correctAnswers, fill: 'hsl(var(--chart-1))' },
         { name: 'Incorrect', value: totalQuestions - correctAnswers, fill: 'hsl(var(--destructive))' },
     ];
     
     const chartConfig = {
-      correct: { label: "Correct", color: "hsl(var(--chart-2))" },
+      correct: { label: "Correct", color: "hsl(var(--chart-1))" },
       incorrect: { label: "Incorrect", color: "hsl(var(--destructive))" },
     }
 
@@ -91,7 +91,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                             </ChartContainer>
                         </div>
                         <div className="text-center md:text-left">
-                            <p className="text-6xl font-bold" style={{color: 'hsl(var(--chart-2))'}}>{Math.round(scorePercentage)}%</p>
+                            <p className="text-6xl font-bold" style={{color: 'hsl(var(--chart-1))'}}>{Math.round(scorePercentage)}%</p>
                             <p className="text-2xl text-muted-foreground font-semibold">{correctAnswers} / {totalQuestions} Correct</p>
                         </div>
                     </div>
