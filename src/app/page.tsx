@@ -10,12 +10,12 @@ import type { TestResult, TestSettings } from '@/lib/types';
 export default function Home() {
     const [view, setView] = useState<'upload' | 'testing' | 'results'>('upload');
     const [documentInfo, setDocumentInfo] = useState<{ text: string; dataUri: string; } | null>(null);
-    const [questions, setQuestions] = useState<string[]>([]);
+    const [initialQuestions, setInitialQuestions] = useState<string[]>([]);
     const [results, setResults] = useState<TestResult[]>([]);
     const [testSettings, setTestSettings] = useState<TestSettings | null>(null);
 
     const handleTestGenerated = (generatedQuestions: string[], docText: string, docDataUri: string, settings: TestSettings) => {
-        setQuestions(generatedQuestions);
+        setInitialQuestions(generatedQuestions);
         setDocumentInfo({ text: docText, dataUri: docDataUri });
         setTestSettings(settings);
         setView('testing');
@@ -28,7 +28,7 @@ export default function Home() {
 
     const handleStartNew = () => {
         setView('upload');
-        setQuestions([]);
+        setInitialQuestions([]);
         setDocumentInfo(null);
         setResults([]);
         setTestSettings(null);
@@ -39,10 +39,10 @@ export default function Home() {
             <Header />
             <main className="flex-grow container mx-auto px-4 py-8 flex flex-col">
                 {view === 'upload' && <UploadView onTestGenerated={handleTestGenerated} />}
-                {view === 'testing' && questions.length > 0 && documentInfo && testSettings && (
+                {view === 'testing' && documentInfo && testSettings && (
                     <TestView
-                        questions={questions}
-                        documentText={documentInfo.text}
+                        initialQuestions={initialQuestions}
+                        documentInfo={documentInfo}
                         settings={testSettings}
                         onTestFinished={handleTestFinished}
                     />

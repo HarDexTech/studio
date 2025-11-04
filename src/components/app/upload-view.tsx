@@ -25,6 +25,9 @@ const parsingSteps = [
     'Almost ready...',
 ];
 
+const INITIAL_BATCH_SIZE = 5;
+const BATCHING_THRESHOLD = 10;
+
 export function UploadView({ onTestGenerated }: UploadViewProps) {
     const { toast } = useToast();
     const [file, setFile] = useState<File | null>(null);
@@ -132,12 +135,18 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         }
 
         setIsLoading(true);
-        setLoadingMessage('Warming up the AI...');
+
+        const useBatching = settings.numberOfQuestions >= BATCHING_THRESHOLD;
+        const questionsToGenerate = useBatching ? INITIAL_BATCH_SIZE : settings.numberOfQuestions;
+        
+        setLoadingMessage(useBatching ? `Generating initial batch of ${questionsToGenerate} questions...` : 'Warming up the AI...');
 
         const generatedQuestions: string[] = [];
         try {
-            for (let i = 0; i < settings.numberOfQuestions; i++) {
-                setLoadingMessage(`Generating question ${i + 1} of ${settings.numberOfQuestions}...`);
+            for (let i = 0; i < questionsToGenerate; i++) {
+                if (!useBatching) {
+                    setLoadingMessage(`Generating question ${i + 1} of ${settings.numberOfQuestions}...`);
+                }
                 const result = await generateSingleTestQuestion({
                     documentDataUri,
                     questionType: settings.questionType,

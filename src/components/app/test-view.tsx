@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { validateUserAnswer } from '@/ai/flows/validate-user-answer';
 import type { ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
 import type { TestResult, TestSettings } from '@/lib/types';
@@ -13,8 +14,8 @@ import { Loader2, CheckCircle2, XCircle, Timer, Hourglass } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
-    questions: string[];
-    documentText: string;
+    initialQuestions: string[];
+    documentInfo: { text: string; dataUri: string; };
     settings: TestSettings;
     onTestFinished: (results: TestResult[]) => void;
 };
@@ -25,7 +26,7 @@ const validationSteps = [
     'Finalizing feedback...',
 ];
 
-export function TestView({ questions, documentText, settings, onTestFinished }: TestViewProps) {
+export function TestView({ initialQuestions, documentInfo, settings, onTestFinished }: TestViewProps) {
     const { toast } = useToast();
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
@@ -37,8 +38,48 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
     
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
+    const [questions, setQuestions] = useState<string[]>(initialQuestions);
+    const isGeneratingRef = useRef(false);
+
+    const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
-    const progress = ((currentQuestionIndex) / questions.length) * 100;
+    const progress = ((currentQuestionIndex) / totalQuestionsToGenerate) * 100;
+    
+    // Background question generation
+    useEffect(() => {
+        const generateRemainingQuestions = async () => {
+            if (isGeneratingRef.current || questions.length >= totalQuestionsToGenerate) {
+                return;
+            }
+            isGeneratingRef.current = true;
+            
+            const existingQuestions = [...questions];
+
+            for (let i = existingQuestions.length; i < totalQuestionsToGenerate; i++) {
+                try {
+                    const result = await generateSingleTestQuestion({
+                        documentDataUri: documentInfo.dataUri,
+                        questionType: settings.questionType,
+                        difficulty: settings.difficulty,
+                        questionSource: settings.questionSource,
+                        existingQuestions: existingQuestions,
+                    });
+                    if (result.question) {
+                        existingQuestions.push(result.question);
+                        setQuestions(prev => [...prev, result.question]);
+                    }
+                } catch (error) {
+                    console.error('Failed to generate a background question:', error);
+                    // Decide if we should stop or just skip this one.
+                    // For now, we'll log and continue.
+                }
+            }
+            isGeneratingRef.current = false;
+        };
+
+        generateRemainingQuestions();
+    }, [documentInfo, settings, questions.length, totalQuestionsToGenerate]);
+
 
      useEffect(() => {
         if (!settings.timerEnabled) return;
@@ -100,7 +141,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
         setLoadingStep(0);
         try {
             const validationResult = await validateUserAnswer({
-                documentContent: documentText,
+                documentContent: documentInfo.text,
                 question: currentQuestion,
                 userAnswer: userAnswer,
                 questionSource: settings.questionSource,
@@ -178,7 +219,7 @@ export function TestView({ questions, documentText, settings, onTestFinished }: 
             <Card className="w-full animate-in fade-in-50 duration-500" key={currentQuestionIndex}>
                 <CardHeader>
                     <CardTitle className="text-2xl font-headline">
-                        Question {currentQuestionIndex + 1} of {questions.length}
+                        Question {currentQuestionIndex + 1} of {totalQuestionsToGenerate}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
