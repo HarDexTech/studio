@@ -60,12 +60,10 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     useEffect(() => {
         const generateRemainingQuestions = async () => {
             // This ensures we only run this process once.
-            if (backgroundGenerationStarted.current) return;
-            backgroundGenerationStarted.current = true;
-            
-            if (questions.length >= totalQuestionsToGenerate) {
+            if (backgroundGenerationStarted.current || questions.length >= totalQuestionsToGenerate) {
                 return;
             }
+            backgroundGenerationStarted.current = true;
             
             // Create a mutable copy of the questions for our loop
             let currentGeneratedQuestions = [...questions];
@@ -78,7 +76,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
                 try {
                     const result = await generateSingleTestQuestion({
-                        documentDataUri: documentInfo.dataUri,
+                        documentContent: documentInfo.text,
                         questionType: settings.questionType,
                         difficulty: settings.difficulty,
                         questionSource: settings.questionSource,
@@ -98,7 +96,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
         generateRemainingQuestions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [isLoading]);
 
 
      useEffect(() => {

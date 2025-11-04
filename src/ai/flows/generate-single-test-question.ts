@@ -11,11 +11,9 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const GenerateSingleTestQuestionInputSchema = z.object({
-  documentDataUri: z
+  documentContent: z
     .string()
-    .describe(
-      "The study document as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'"
-    ),
+    .describe('The text content of the study document.'),
   questionType: z.enum(['multiple choice', 'fill-in-the-blank', 'theory', 'true or false', 'all']).describe('The type of question for the generated test.'),
   difficulty: z.enum(['easy', 'medium', 'hard']).describe('The difficulty level of the question.'),
   questionSource: z.enum(['strict', 'formed']).describe('The source of the question.'),
@@ -57,7 +55,10 @@ Existing Questions:
 - {{{this}}}
 {{/each}}
 
-Document: {{media url=documentDataUri}}
+Document Content:
+\`\`\`
+{{{documentContent}}}
+\`\`\`
 
 Generate one unique question now.
 `,

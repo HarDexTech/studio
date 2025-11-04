@@ -151,7 +151,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                     setLoadingMessage(`Generating question ${i + 1} of ${settings.numberOfQuestions}...`);
                 }
                 const result = await generateSingleTestQuestion({
-                    documentDataUri,
+                    documentContent: documentText,
                     questionType: settings.questionType,
                     difficulty: settings.difficulty,
                     questionSource: settings.questionSource,
@@ -290,38 +290,32 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                     <SelectValue placeholder="Select difficulty" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="easy"><div className="flex items-center gap-2"><Brain className="w-4 h-4" /> Easy</div></SelectItem>
-                                    <SelectItem value="medium"><div className="flex items-center gap-2"><BrainCog className="w-4 h-4" /> Medium</div></SelectItem>
+                                    <SelectItem value="easy"><div className="flex items-center gap-2"><BrainCog className="w-4 h-4" /> Easy</div></SelectItem>
+                                    <SelectItem value="medium"><div className="flex items-center gap-2"><Brain className="w-4 h-4" /> Medium</div></SelectItem>
                                     <SelectItem value="hard"><div className="flex items-center gap-2"><BrainCircuit className="w-4 h-4" /> Hard</div></SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
-                         <div className="space-y-2">
-                            <Label htmlFor="question-source">Question Source</Label>                            <Select value={settings.questionSource} onValueChange={(value) => setSettings({ ...settings, questionSource: value as TestSettings['questionSource'] })}>
+                        <div className="space-y-2">
+                             <Label htmlFor="question-source">Question Source</Label>
+                            <Select value={settings.questionSource} onValueChange={(value) => setSettings({ ...settings, questionSource: value as TestSettings['questionSource'] })}>
                                 <SelectTrigger id="question-source" className="w-full">
                                     <SelectValue placeholder="Select source" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="strict"><div className="flex items-center gap-2"><FileText className="w-4 h-4" /> Strictly from Document</div></SelectItem>
-                                    <SelectItem value="formed"><div className="flex items-center gap-2"><FileJson className="w-4 h-4" /> Inspired by Document</div></SelectItem>
+                                    <SelectItem value="strict"><div className="flex items-center gap-2"><FileText className="w-4 h-4" /> Strictly from Text</div></SelectItem>
+                                    <SelectItem value="formed"><div className="flex items-center gap-2"><FileJson className="w-4 h-4" /> Formed from Concepts</div></SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
                     </div>
                      <div className="space-y-4">
-                        <div className="flex items-center justify-between rounded-lg border p-4">
-                            <div className="space-y-0.5">
-                                <Label htmlFor="timer-enabled" className="text-base flex items-center gap-2"><Timer className="w-5 h-5" /> Enable Timer</Label>
-                                <p className="text-sm text-muted-foreground">Add a time limit to your test.</p>
-                            </div>
-                            <Switch
-                                id="timer-enabled"
-                                checked={settings.timerEnabled}
-                                onCheckedChange={(checked) => setSettings(s => ({ ...s, timerEnabled: checked }))}
-                            />
+                        <div className="flex items-center space-x-2">
+                            <Switch id="timer-enabled" checked={settings.timerEnabled} onCheckedChange={(checked) => setSettings({ ...settings, timerEnabled: checked })}/>
+                            <Label htmlFor="timer-enabled" className="flex items-center gap-2"><Timer className="w-4 h-4" /> Enable Timer</Label>
                         </div>
                         {settings.timerEnabled && (
-                            <div className="space-y-2 animate-in fade-in-50 duration-300">
+                            <div className="space-y-2 pl-8 animate-in fade-in-50 duration-300">
                                 <Label htmlFor="timer-duration">Timer Duration (minutes)</Label>
                                 <Input
                                     id="timer-duration"
@@ -329,14 +323,18 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                     value={settings.timerDuration}
                                     onChange={(e) => setSettings({ ...settings, timerDuration: parseInt(e.target.value, 10) || 1 })}
                                     min="1"
-                                    className="w-full"
                                 />
                             </div>
                         )}
                     </div>
                 </CardContent>
                 <CardFooter>
-                    <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
+                    <Button
+                        onClick={handleGenerateTest}
+                        disabled={!documentText || isLoading || isParsing}
+                        className="w-full"
+                        size="lg"
+                    >
                         {(isLoading || isParsing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {getButtonText()}
                     </Button>
