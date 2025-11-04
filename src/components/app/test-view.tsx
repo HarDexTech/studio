@@ -48,40 +48,45 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     // Background question generation
     useEffect(() => {
         const generateRemainingQuestions = async () => {
+            // This ensures we only run this process once.
+            if (backgroundGenerationStarted.current) return;
+            backgroundGenerationStarted.current = true;
+            
             if (questions.length >= totalQuestionsToGenerate) {
                 return;
             }
             
-            const existingQuestions = [...questions];
+            // Create a mutable copy of the questions for our loop
+            const currentGeneratedQuestions = [...questions];
 
-            for (let i = existingQuestions.length; i < totalQuestionsToGenerate; i++) {
+            for (let i = currentGeneratedQuestions.length; i < totalQuestionsToGenerate; i++) {
+                // Smart Pause: Wait if the AI is currently validating an answer.
+                while (isLoading) {
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+
                 try {
-                    // Check if we can proceed to the next question to avoid being stuck
-                    if(i > questions.length) {
-                       await new Promise(resolve => setTimeout(resolve, 1000));
-                    }
-                    
                     const result = await generateSingleTestQuestion({
                         documentDataUri: documentInfo.dataUri,
                         questionType: settings.questionType,
                         difficulty: settings.difficulty,
                         questionSource: settings.questionSource,
-                        existingQuestions: questions, // Use the most up-to-date list
+                        existingQuestions: currentGeneratedQuestions, // Use up-to-date list
                     });
                     if (result.question) {
-                        setQuestions(prev => [...prev, result.question]);
+                        currentGeneratedQuestions.push(result.question);
+                        // Update the main state with the new question
+                        setQuestions([...currentGeneratedQuestions]);
                     }
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
+                    // Optional: decide how to handle a failed generation. Maybe retry or just skip.
                 }
             }
         };
 
-        if (!backgroundGenerationStarted.current) {
-            backgroundGenerationStarted.current = true;
-            generateRemainingQuestions();
-        }
-    }, [documentInfo, settings, questions, totalQuestionsToGenerate]);
+        generateRemainingQuestions();
+    }, [documentInfo, settings, questions.length, totalQuestionsToGenerate, isLoading]);
 
 
      useEffect(() => {
