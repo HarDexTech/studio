@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
-import { generateTestFromDocument } from '@/ai/flows/generate-test-from-document';
+import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,14 +25,6 @@ const parsingSteps = [
     'Almost ready...',
 ];
 
-const generationSteps = [
-    'Warming up the AI...',
-    'Crafting your questions...',
-    'Building your test...',
-    'Finalizing generation...'
-];
-
-
 export function UploadView({ onTestGenerated }: UploadViewProps) {
     const { toast } = useToast();
     const [file, setFile] = useState<File | null>(null);
@@ -47,24 +39,24 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         questionSource: 'strict',
     });
     const [isLoading, setIsLoading] = useState(false);
-    const [loadingStep, setLoadingStep] = useState(0);
+    const [loadingMessage, setLoadingMessage] = useState('');
     const [isParsing, setIsParsing] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         let interval: NodeJS.Timeout;
-        if (isLoading) {
+        if (isParsing) {
             interval = setInterval(() => {
-                setLoadingStep(prev => (prev + 1) % generationSteps.length);
-            }, 2500);
-        } else if (isParsing) {
-            interval = setInterval(() => {
-                setLoadingStep(prev => (prev + 1) % parsingSteps.length);
+                setLoadingMessage(prev => {
+                    const currentIndex = parsingSteps.indexOf(prev);
+                    const nextIndex = (currentIndex + 1) % parsingSteps.length;
+                    return parsingSteps[nextIndex];
+                });
             }, 1500);
         }
         return () => clearInterval(interval);
-    }, [isLoading, isParsing]);
+    }, [isParsing]);
 
 
     const handleFileChange = async (selectedFile: File | null) => {
@@ -72,7 +64,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
 
         setFile(selectedFile);
         setIsParsing(true);
-        setLoadingStep(0);
+        setLoadingMessage(parsingSteps[0]);
         setDocumentDataUri(null);
         setDocumentText(null);
 
@@ -140,15 +132,29 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         }
 
         setIsLoading(true);
+        setLoadingMessage('Warming up the AI...');
 
+        const generatedQuestions: string[] = [];
         try {
-            const result = await generateTestFromDocument({
-                documentDataUri,
-                ...settings
-            });
+            for (let i = 0; i < settings.numberOfQuestions; i++) {
+                setLoadingMessage(`Generating question ${i + 1} of ${settings.numberOfQuestions}...`);
+                const result = await generateSingleTestQuestion({
+                    documentDataUri,
+                    questionType: settings.questionType,
+                    difficulty: settings.difficulty,
+                    questionSource: settings.questionSource,
+                    existingQuestions: generatedQuestions,
+                });
 
-            if (result.testQuestions && result.testQuestions.length > 0) {
-                onTestGenerated(result.testQuestions, documentText, documentDataUri, settings);
+                if (result.question) {
+                    generatedQuestions.push(result.question);
+                } else {
+                    throw new Error("The AI failed to generate a question.");
+                }
+            }
+            
+            if (generatedQuestions.length > 0) {
+                onTestGenerated(generatedQuestions, documentText, documentDataUri, settings);
             } else {
                 handleError("The AI couldn't generate a test from this document. Please try another one.");
             }
@@ -191,8 +197,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     };
     
     const getButtonText = () => {
-        if (isLoading) return generationSteps[loadingStep];
-        if (isParsing) return parsingSteps[loadingStep];
+        if (isLoading) return loadingMessage;
+        if (isParsing) return loadingMessage;
         return 'Generate Test';
     }
 
