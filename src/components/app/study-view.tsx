@@ -7,13 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Sparkles, MessageCircleQuestion, FileText, Pencil } from 'lucide-react';
+import { Loader2, Sparkles, MessageCircleQuestion, FileText, Pencil, PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type StudyViewProps = {
     document: File;
     documentText: string;
     onStartTest: () => void;
+    onStartNew: () => void;
 };
 
 function QnaSection({ documentText }: { documentText: string }) {
@@ -183,7 +184,7 @@ function DocumentPreview({ file, textContent }: { file: File, textContent: strin
     );
 }
 
-export function StudyView({ document, documentText, onStartTest }: StudyViewProps) {
+export function StudyView({ document, documentText, onStartTest, onStartNew }: StudyViewProps) {
     return (
         <div className="w-full max-w-5xl mx-auto flex-grow flex flex-col space-y-6 animate-in fade-in-50 duration-500">
             <Card>
@@ -193,10 +194,16 @@ export function StudyView({ document, documentText, onStartTest }: StudyViewProp
                             <CardTitle className="text-3xl font-bold font-headline">Study Your Document</CardTitle>
                             <CardDescription>Review the content and ask the AI questions before you start the test.</CardDescription>
                         </div>
-                        <Button onClick={onStartTest} size="lg">
-                            <Pencil className="mr-2 h-4 w-4" />
-                            Create Test
-                        </Button>
+                        <div className="flex gap-2">
+                            <Button onClick={onStartNew} variant="outline">
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                Start New
+                            </Button>
+                            <Button onClick={onStartTest} size="lg">
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Create Test
+                            </Button>
+                        </div>
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-8">

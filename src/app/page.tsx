@@ -48,7 +48,7 @@ export default function Home() {
             case 'upload':
                 return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} existingDocument={documentInfo} />;
             case 'studying':
-                return documentInfo && <StudyView document={documentInfo.file} documentText={documentInfo.text} onStartTest={handleStartTestCreation} />;
+                return documentInfo && <StudyView document={documentInfo.file} documentText={documentInfo.text} onStartTest={handleStartTestCreation} onStartNew={handleStartNew} />;
             case 'testing':
                 return documentInfo && testSettings && (
                     <TestView
