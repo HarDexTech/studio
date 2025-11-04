@@ -59,11 +59,16 @@ function QnaSection({ documentText }: { documentText: string }) {
             });
             setQnaAnswer(result);
         } catch (error) {
-            console.error(error);
+            console.error('Q&A Error:', error);
+            const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+            const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
+
             toast({
                 variant: 'destructive',
-                title: 'Error Getting Answer',
-                description: 'There was a problem communicating with the AI. Please try again.',
+                title: isServiceUnavailable ? 'AI Service Unavailable' : 'Error Getting Answer',
+                description: isServiceUnavailable 
+                    ? "The AI model is temporarily overloaded. Please try asking again in a moment."
+                    : 'There was a problem communicating with the AI.',
             });
         } finally {
             setIsQnaLoading(false);
@@ -477,6 +482,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                                     <LogOut className="mr-2 h-4 w-4" />
                                     Quit Test
                                 </Button>
+
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
@@ -522,5 +528,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
+
+    
 
     
