@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { validateUserAnswer } from '@/ai/flows/validate-user-answer';
 import type { ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
-import type { TestResult, TestSettings, Question, MultipleChoiceQuestion } from '@/lib/types';
+import type { TestResult, TestSettings, Question, MultipleChoiceQuestion, TrueFalseQuestion } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -66,15 +66,15 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 return;
             }
             backgroundGenerationStarted.current = true;
-            setIsGenerating(true);
             
             let currentGeneratedQuestions = [...questions];
 
             for (let i = currentGeneratedQuestions.length; i < totalQuestionsToGenerate; i++) {
-                while (isLoading) {
+                while (isLoading) { // Pause generation if validation is in progress
                     await new Promise(resolve => setTimeout(resolve, 500));
                 }
 
+                setIsGenerating(true);
                 try {
                     const result = await generateSingleTestQuestion({
                         documentContent: documentInfo.text,
@@ -89,14 +89,15 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
+                } finally {
+                    setIsGenerating(false);
                 }
             }
-            setIsGenerating(false);
         };
 
         generateRemainingQuestions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [isLoading]); // Rerun when loading state changes
 
 
      useEffect(() => {
@@ -129,6 +130,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         if (!timeLeft) return;
 
         const intervalId = setInterval(() => {
+            // Pause timer if AI is busy
             if (!isLoading && !isGenerating) {
                 setTimeLeft(prev => prev! - 1);
             }
@@ -159,28 +161,32 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         setLoadingStep(0);
         
         let finalAnswer = userAnswer;
-        let isPredefinedCorrect = false;
-
-        if (currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false') {
-            if (userAnswer === '') {
-                 toast({
-                    variant: 'destructive',
-                    title: 'No Answer Selected',
-                    description: 'Please select an option before submitting.',
-                });
-                setIsLoading(false);
-                return;
-            }
-            isPredefinedCorrect = userAnswer === String((currentQuestion as any).correctAnswer);
+        
+        if ((currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false') && userAnswer === '') {
+             toast({
+                variant: 'destructive',
+                title: 'No Answer Selected',
+                description: 'Please select an option before submitting.',
+            });
+            setIsLoading(false);
+            return;
         }
         
         try {
              let validationResult: ValidateUserAnswerOutput;
-             if(currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false') {
-                const feedback = isPredefinedCorrect 
+
+             if(currentQuestion.type === 'multiple choice') {
+                const isCorrect = userAnswer === (currentQuestion as MultipleChoiceQuestion).correctAnswer;
+                const feedback = isCorrect 
                     ? "Correct!" 
-                    : `Incorrect. The correct answer is ${(currentQuestion as any).correctAnswer}.`;
-                validationResult = { isCorrect: isPredefinedCorrect, feedback: feedback };
+                    : `Incorrect. The correct answer is ${(currentQuestion as MultipleChoiceQuestion).correctAnswer}.`;
+                validationResult = { isCorrect, feedback };
+             } else if (currentQuestion.type === 'true or false') {
+                const isCorrect = userAnswer === String((currentQuestion as TrueFalseQuestion).correctAnswer);
+                const feedback = isCorrect
+                    ? "Correct!" 
+                    : `Incorrect. The correct answer is ${String((currentQuestion as TrueFalseQuestion).correctAnswer)}.`;
+                validationResult = { isCorrect, feedback };
              } else {
                 validationResult = await validateUserAnswer({
                     documentContent: documentInfo.text,
@@ -199,14 +205,18 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
             const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
 
-            if (isServiceUnavailable) {
-                toast({
-                    variant: 'destructive',
-                    title: 'AI Service Unavailable',
-                    description: 'The AI model is currently overloaded. Please try again in a moment.',
-                });
-            }
-            const errorResult = { question: currentQuestion, userAnswer: finalAnswer, isCorrect: false, feedback: "Couldn't validate the answer due to an AI service error." };
+            toast({
+                variant: 'destructive',
+                title: isServiceUnavailable ? 'AI Service Unavailable' : 'Validation Error',
+                description: isServiceUnavailable ? 'The AI model is currently overloaded. Your answer could not be validated.' : "An error occurred while validating your answer.",
+            });
+            
+            const errorResult = {
+                question: currentQuestion,
+                userAnswer: finalAnswer,
+                isCorrect: false,
+                feedback: isServiceUnavailable ? "Couldn't validate the answer due to an AI service error. The model is overloaded." : "Couldn't validate the answer due to an unexpected error."
+            };
             setCurrentResult(errorResult);
             setResults(prev => [...prev, errorResult]);
             setIsAnswered(true);
@@ -224,7 +234,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         };
         setResults(prev => [...prev, skippedResult]);
         
-        if (currentQuestionIndex < questions.length - 1) {
+        if (currentQuestionIndex < totalQuestionsToGenerate - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
             onTestFinished([...results, skippedResult]);
@@ -232,7 +242,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     };
 
     const handleNext = () => {
-        if (currentQuestionIndex < questions.length - 1) {
+        if (currentQuestionIndex < totalQuestionsToGenerate - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
             onTestFinished(results);
@@ -254,23 +264,23 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             case 'multiple choice':
                 const mcq = currentQuestion as MultipleChoiceQuestion;
                 return (
-                    <RadioGroup value={userAnswer} onValueChange={setUserAnswer} disabled={isAnswered || isLoading}>
+                    <RadioGroup value={userAnswer} onValueChange={setUserAnswer} disabled={isAnswered || isLoading} className="space-y-2">
                         {mcq.choices.map((choice, index) => (
-                            <div key={index} className="flex items-center space-x-2">
+                            <div key={index} className="flex items-center space-x-3 p-3 rounded-md border border-input has-[:checked]:border-primary has-[:checked]:bg-primary/5">
                                 <RadioGroupItem value={choice} id={`choice-${index}`} />
-                                <Label htmlFor={`choice-${index}`}>{choice}</Label>
+                                <Label htmlFor={`choice-${index}`} className="flex-1 cursor-pointer">{choice}</Label>
                             </div>
                         ))}
                     </RadioGroup>
                 );
             case 'true or false':
                  return (
-                    <div className="flex gap-4">
+                    <div className="flex flex-col sm:flex-row gap-4">
                         <Button
                             variant={userAnswer === 'true' ? 'default' : 'outline'}
                             onClick={() => setUserAnswer('true')}
                             disabled={isAnswered || isLoading}
-                            className="flex-1"
+                            className="flex-1 h-12 text-lg"
                         >
                             True
                         </Button>
@@ -278,7 +288,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                              variant={userAnswer === 'false' ? 'default' : 'outline'}
                              onClick={() => setUserAnswer('false')}
                              disabled={isAnswered || isLoading}
-                             className="flex-1"
+                             className="flex-1 h-12 text-lg"
                         >
                             False
                         </Button>
@@ -331,7 +341,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                       </div>}
                     </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-6">
                     <p className="text-lg font-medium">{currentQuestion.question}</p>
                     
                     {renderAnswerInput()}
@@ -387,7 +397,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                               </Button>
                             </>
                         ) : (
-                            <Button onClick={handleNext} className="w-full sm:w-auto" disabled={!isNextQuestionReady && !isTestFinished}>
+                            <Button onClick={handleNext} className="w-full sm:w-auto" disabled={isGenerating && !isNextQuestionReady}>
                                  {isGenerating && !isNextQuestionReady ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
