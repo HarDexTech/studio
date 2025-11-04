@@ -10,7 +10,18 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, CheckCircle2, XCircle, Timer, Hourglass } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
@@ -86,7 +97,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         };
 
         generateRemainingQuestions();
-    }, [documentInfo, settings, questions.length, totalQuestionsToGenerate, isLoading]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
 
      useEffect(() => {
@@ -203,6 +215,10 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }
     };
 
+    const handleQuit = () => {
+        onTestFinished(results);
+    };
+
     const formatTime = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
         const secs = seconds % 60;
@@ -263,26 +279,50 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         </Alert>
                     )}
                 </CardContent>
-                <CardFooter className="flex flex-col-reverse sm:flex-row gap-2 justify-between">
-                    {!isAnswered ? (
-                        <>
-                          <Button onClick={handleSkip} variant="outline" className="w-full sm:w-auto" disabled={isLoading}>
-                            Skip
-                          </Button>
-                          <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
-                              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                              {isLoading ? validationSteps[loadingStep] : 'Submit Answer'}
-                          </Button>
-                        </>
-                    ) : (
-                        <Button onClick={handleNext} className="w-full" disabled={questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate}>
-                             {(questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate) ? <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                <span>Preparing next question...</span>
-                             </> : currentQuestionIndex < totalQuestionsToGenerate - 1 ? 'Next Question' : 'Finish Test'
-                             }
-                        </Button>
-                    )}
+                <CardFooter className="flex flex-col sm:flex-row gap-2 justify-between">
+                    <div className="flex w-full sm:w-auto">
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" className="w-full sm:w-auto" disabled={isLoading}>
+                                    <LogOut className="mr-2 h-4 w-4" />
+                                    Quit Test
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure you want to quit?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Your progress for the completed questions will be saved and you will be taken to the results screen.
+                                </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleQuit}>Quit</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </div>
+                    <div className="flex w-full sm:w-auto gap-2">
+                        {!isAnswered ? (
+                            <>
+                              <Button onClick={handleSkip} variant="outline" className="w-full sm:w-auto" disabled={isLoading}>
+                                Skip
+                              </Button>
+                              <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
+                                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                  {isLoading ? validationSteps[loadingStep] : 'Submit Answer'}
+                              </Button>
+                            </>
+                        ) : (
+                            <Button onClick={handleNext} className="w-full" disabled={questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate}>
+                                 {(questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate) ? <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    <span>Preparing next question...</span>
+                                 </> : currentQuestionIndex < totalQuestionsToGenerate - 1 ? 'Next Question' : 'Finish Test'
+                                 }
+                            </Button>
+                        )}
+                    </div>
                 </CardFooter>
             </Card>
         </div>
