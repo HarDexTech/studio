@@ -39,7 +39,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
     const [questions, setQuestions] = useState<string[]>(initialQuestions);
-    const isGeneratingRef = useRef(false);
+    const backgroundGenerationStarted = useRef(false);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
@@ -48,37 +48,40 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     // Background question generation
     useEffect(() => {
         const generateRemainingQuestions = async () => {
-            if (isGeneratingRef.current || questions.length >= totalQuestionsToGenerate) {
+            if (questions.length >= totalQuestionsToGenerate) {
                 return;
             }
-            isGeneratingRef.current = true;
             
             const existingQuestions = [...questions];
 
             for (let i = existingQuestions.length; i < totalQuestionsToGenerate; i++) {
                 try {
+                    // Check if we can proceed to the next question to avoid being stuck
+                    if(i > questions.length) {
+                       await new Promise(resolve => setTimeout(resolve, 1000));
+                    }
+                    
                     const result = await generateSingleTestQuestion({
                         documentDataUri: documentInfo.dataUri,
                         questionType: settings.questionType,
                         difficulty: settings.difficulty,
                         questionSource: settings.questionSource,
-                        existingQuestions: existingQuestions,
+                        existingQuestions: questions, // Use the most up-to-date list
                     });
                     if (result.question) {
-                        existingQuestions.push(result.question);
                         setQuestions(prev => [...prev, result.question]);
                     }
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
-                    // Decide if we should stop or just skip this one.
-                    // For now, we'll log and continue.
                 }
             }
-            isGeneratingRef.current = false;
         };
 
-        generateRemainingQuestions();
-    }, [documentInfo, settings, questions.length, totalQuestionsToGenerate]);
+        if (!backgroundGenerationStarted.current) {
+            backgroundGenerationStarted.current = true;
+            generateRemainingQuestions();
+        }
+    }, [documentInfo, settings, questions, totalQuestionsToGenerate]);
 
 
      useEffect(() => {
@@ -200,6 +203,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         const secs = seconds % 60;
         return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     }
+    
+    const questionsAvailable = questions.length;
 
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center">
@@ -218,9 +223,15 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             </div>
             <Card className="w-full animate-in fade-in-50 duration-500" key={currentQuestionIndex}>
                 <CardHeader>
-                    <CardTitle className="text-2xl font-headline">
-                        Question {currentQuestionIndex + 1} of {totalQuestionsToGenerate}
-                    </CardTitle>
+                    <div className='flex justify-between items-center'>
+                      <CardTitle className="text-2xl font-headline">
+                          Question {currentQuestionIndex + 1} of {totalQuestionsToGenerate}
+                      </CardTitle>
+                      {questionsAvailable < totalQuestionsToGenerate && <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Generating questions... ({questionsAvailable}/{totalQuestionsToGenerate})</span>
+                      </div>}
+                    </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <p className="text-lg font-medium">{currentQuestion}</p>
@@ -259,8 +270,12 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                           </Button>
                         </>
                     ) : (
-                        <Button onClick={handleNext} className="w-full">
-                             {currentQuestionIndex < questions.length - 1 ? 'Next Question' : 'Finish Test'}
+                        <Button onClick={handleNext} className="w-full" disabled={questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate}>
+                             {(questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate) ? <>
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                <span>Preparing next question...</span>
+                             </> : currentQuestionIndex < totalQuestionsToGenerate - 1 ? 'Next Question' : 'Finish Test'
+                             }
                         </Button>
                     )}
                 </CardFooter>
