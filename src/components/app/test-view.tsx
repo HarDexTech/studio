@@ -40,7 +40,7 @@ const validationSteps = [
 ];
 
 export function TestView({ initialQuestions, documentInfo, settings, onTestFinished }: TestViewProps) {
-    const { toast } = useToast();
+    const { toast, dismiss } = useToast();
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [userAnswer, setUserAnswer] = useState('');
     const [results, setResults] = useState<TestResult[]>([]);
@@ -54,6 +54,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const [questions, setQuestions] = useState<Question[]>(initialQuestions);
     const backgroundGenerationStarted = useRef(false);
+    const generationErrorToastId = useRef<string | null>(null);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
@@ -84,14 +85,46 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         existingQuestions: currentGeneratedQuestions.map(q => q.question),
                     });
                     
+                    if (generationErrorToastId.current) {
+                        dismiss(generationErrorToastId.current);
+                        generationErrorToastId.current = null;
+                    }
                     currentGeneratedQuestions.push(result);
                     setQuestions([...currentGeneratedQuestions]);
                     
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
+                     const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+                    const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
+                    if (isServiceUnavailable) {
+                        if (!generationErrorToastId.current) {
+                           const { id } = toast({
+                                variant: 'destructive',
+                                title: 'AI Service Temporarily Unavailable',
+                                description: "The AI is overloaded. We'll keep trying to generate the next question in the background.",
+                            });
+                            generationErrorToastId.current = id;
+                        }
+                        // Retry after a delay
+                        await new Promise(resolve => setTimeout(resolve, 5000));
+                        i--; // Decrement to retry the same question index
+                    } else {
+                        // For other errors, maybe stop or show a different message
+                        toast({
+                            variant: 'destructive',
+                            title: 'Question Generation Failed',
+                            description: "There was an error generating a new question. The test may not have the full number of questions.",
+                        });
+                        // Stop trying to generate more questions
+                        break;
+                    }
                 } finally {
                     setIsGenerating(false);
                 }
+            }
+             if (generationErrorToastId.current) {
+                dismiss(generationErrorToastId.current);
+                generationErrorToastId.current = null;
             }
         };
 
@@ -413,3 +446,5 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
+
+    

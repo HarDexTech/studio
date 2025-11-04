@@ -171,7 +171,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
             const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
             const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
             if (isServiceUnavailable) {
-                handleError('The AI model is currently overloaded. Please try again in a moment.', 'AI Service Unavailable');
+                handleError('The AI model is temporarily overloaded. Please wait a moment and try generating the test again.', 'AI Service Unavailable');
             } else {
                 handleError('An unexpected error occurred while generating the test.');
             }
@@ -339,3 +339,5 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         </div>
     );
 }
+
+    
