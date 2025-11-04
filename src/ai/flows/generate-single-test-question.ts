@@ -36,7 +36,14 @@ const prompt = ai.definePrompt({
   output: {schema: GenerateSingleTestQuestionOutputSchema},
   prompt: `You are an expert test generator that creates one high-quality test question from an uploaded document.
 
-You will generate a single {{questionType}} question with a genuine {{difficulty}} difficulty level based on the content of the uploaded document.
+Your main instruction is to generate a single question of the type specified in 'questionType'.
+{{#ifCond questionType '==' 'all'}}
+The 'questionType' is 'all', so you must randomly choose one type from the following list for the question you will generate: "multiple choice", "fill-in-the-blank", "theory", or "true or false".
+{{else}}
+You MUST generate a '{{questionType}}' question.
+{{/ifCond}}
+
+The question must have a genuine '{{difficulty}}' difficulty level.
 - 'easy' questions should be straightforward recall from the text.
 - 'medium' questions should require some interpretation or connection of ideas from different parts of the document.
 - 'hard' questions should require deep conceptual understanding, synthesis of multiple complex points, or application of knowledge in a new context.
