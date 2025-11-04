@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { validateUserAnswer, type ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
-import { answerDocumentQuestion, type AnswerDocumentQuestionOutput } from '@/ai/flows/answer-document-question';
 import type { TestResult, TestSettings, Question, MultipleChoiceQuestion, TrueFalseQuestion } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,8 +11,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,7 +22,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut, Sparkles, MessageCircleQuestion } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
@@ -40,82 +37,6 @@ const validationSteps = [
     'Comparing with the document...',
     'Finalizing feedback...',
 ];
-
-function QnaSection({ documentText }: { documentText: string }) {
-    const { toast } = useToast();
-    const [qnaQuestion, setQnaQuestion] = useState('');
-    const [qnaAnswer, setQnaAnswer] = useState<AnswerDocumentQuestionOutput | null>(null);
-    const [isQnaLoading, setIsQnaLoading] = useState(false);
-
-    const handleQnaSubmit = async () => {
-        if (!qnaQuestion) return;
-
-        setIsQnaLoading(true);
-        setQnaAnswer(null);
-        try {
-            const result = await answerDocumentQuestion({
-                documentContent: documentText,
-                question: qnaQuestion,
-            });
-            setQnaAnswer(result);
-        } catch (error) {
-            console.error('Q&A Error:', error);
-            const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
-            const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
-
-            toast({
-                variant: 'destructive',
-                title: isServiceUnavailable ? 'AI Service Unavailable' : 'Error Getting Answer',
-                description: isServiceUnavailable 
-                    ? "The AI model is temporarily overloaded. Please try asking again in a moment."
-                    : 'There was a problem communicating with the AI.',
-            });
-        } finally {
-            setIsQnaLoading(false);
-        }
-    };
-    
-    return (
-        <Accordion type="single" collapsible className="w-full">
-            <AccordionItem value="qna">
-                <AccordionTrigger>
-                    <div className="flex items-center gap-2 text-lg font-semibold">
-                       <MessageCircleQuestion className="h-5 w-5" />
-                       Ask Your Document
-                    </div>
-                </AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
-                    <div className="flex gap-2">
-                        <Input
-                            placeholder="Ask a question about the document..."
-                            value={qnaQuestion}
-                            onChange={(e) => setQnaQuestion(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleQnaSubmit()}
-                            disabled={isQnaLoading}
-                        />
-                        <Button onClick={handleQnaSubmit} disabled={isQnaLoading || !qnaQuestion}>
-                            {isQnaLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Ask'}
-                        </Button>
-                    </div>
-                    {isQnaLoading && (
-                        <div className="p-4 rounded-md border bg-muted flex items-center gap-3 text-muted-foreground">
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                            <span>Thinking...</span>
-                        </div>
-                    )}
-                    {qnaAnswer && (
-                        <Card className="bg-background/50">
-                            <CardContent className="p-4 space-y-2">
-                                <p className="font-semibold text-primary flex items-center gap-2"><Sparkles className="h-4 w-4" /> AI Answer</p>
-                                <p className="text-sm">{qnaAnswer.answer}</p>
-                            </CardContent>
-                        </Card>
-                    )}
-                </AccordionContent>
-            </AccordionItem>
-        </Accordion>
-    );
-}
 
 
 export function TestView({ initialQuestions, documentInfo, settings, onTestFinished }: TestViewProps) {
@@ -523,12 +444,6 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     </div>
                 </CardFooter>
             </Card>
-
-            <QnaSection documentText={documentInfo.text} />
         </div>
     );
 }
-
-    
-
-    

@@ -16,7 +16,9 @@ import type { TestSettings, Question } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type UploadViewProps = {
-    onTestGenerated: (questions: Question[], documentText: string, documentDataUri: string, settings: TestSettings) => void;
+    onDocumentUploaded: (documentText: string, documentDataUri: string, file: File) => void;
+    onTestGenerated: (questions: Question[], settings: TestSettings) => void;
+    existingDocument?: { text: string; dataUri: string; file: File } | null;
 };
 
 const parsingSteps = [
@@ -28,11 +30,10 @@ const parsingSteps = [
 const INITIAL_BATCH_SIZE = 5;
 const BATCHING_THRESHOLD = 10;
 
-export function UploadView({ onTestGenerated }: UploadViewProps) {
+export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocument }: UploadViewProps) {
     const { toast } = useToast();
-    const [file, setFile] = useState<File | null>(null);
-    const [documentDataUri, setDocumentDataUri] = useState<string | null>(null);
-    const [documentText, setDocumentText] = useState<string | null>(null);
+    const [file, setFile] = useState<File | null>(existingDocument?.file || null);
+    
     const [settings, setSettings] = useState<TestSettings>({
         questionType: 'multiple choice',
         numberOfQuestions: 5,
@@ -46,6 +47,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const [isParsing, setIsParsing] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const isTestCreationMode = !!existingDocument;
 
     useEffect(() => {
         let interval: NodeJS.Timeout;
@@ -68,63 +71,59 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         setFile(selectedFile);
         setIsParsing(true);
         setLoadingMessage(parsingSteps[0]);
-        setDocumentDataUri(null);
-        setDocumentText(null);
 
         const dataUriReader = new FileReader();
         dataUriReader.readAsDataURL(selectedFile);
-        dataUriReader.onload = (e) => {
-             const dataUri = e.target?.result as string;
-             setDocumentDataUri(dataUri);
-        }
-        dataUriReader.onerror = () => handleError('Could not read file for data URI.');
-
+        
         const arrayBufferReader = new FileReader();
         arrayBufferReader.readAsArrayBuffer(selectedFile);
-        arrayBufferReader.onload = async (e) => {
-            const arrayBuffer = e.target?.result as ArrayBuffer;
-            if (!arrayBuffer) {
-                handleError('Could not read file buffer.');
-                return;
-            }
+
+        try {
+            const [dataUriResult, arrayBufferResult] = await Promise.all([
+                new Promise<string>((resolve, reject) => {
+                    dataUriReader.onload = (e) => resolve(e.target?.result as string);
+                    dataUriReader.onerror = reject;
+                }),
+                new Promise<ArrayBuffer>((resolve, reject) => {
+                    arrayBufferReader.onload = (e) => resolve(e.target?.result as ArrayBuffer);
+                    arrayBufferReader.onerror = reject;
+                }),
+            ]);
+
             let text = '';
-            try {
-                 if (selectedFile.type === 'application/pdf') {
-                    pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-                    const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
-                    for (let i = 1; i <= pdf.numPages; i++) {
-                        const page = await pdf.getPage(i);
-                        const content = await page.getTextContent();
-                        text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
-                    }
-                } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-                    const result = await mammoth.extractRawText({ arrayBuffer });
-                    text = result.value;
-                } else if (selectedFile.type.startsWith('text/')) {
-                    text = new TextDecoder().decode(arrayBuffer);
-                } else {
-                     handleError("Unsupported file type. Please use PDF, DOCX, or a plain text file.");
-                     return;
+             if (selectedFile.type === 'application/pdf') {
+                pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+                const pdf = await pdfjs.getDocument({ data: arrayBufferResult }).promise;
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const content = await page.getTextContent();
+                    text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
                 }
-            } catch (error) {
-                 handleError('Failed to parse the document.');
+            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                const result = await mammoth.extractRawText({ arrayBuffer: arrayBufferResult });
+                text = result.value;
+            } else if (selectedFile.type.startsWith('text/')) {
+                text = new TextDecoder().decode(arrayBufferResult);
+            } else {
+                 handleError("Unsupported file type. Please use PDF, DOCX, or a plain text file.");
                  return;
             }
+            
+            onDocumentUploaded(text, dataUriResult, selectedFile);
 
-            setDocumentText(text);
+        } catch (error) {
+            handleError('Failed to parse the document.');
+        } finally {
             setIsParsing(false);
-        };
-        arrayBufferReader.onerror = () => handleError('Could not read file for text extraction.');
+        }
     };
     
     const handleError = (message: string, title: string = 'Error') => {
         toast({ variant: 'destructive', title: title, description: message });
         setIsLoading(false);
         setIsParsing(false);
-        if (title !== 'AI Service Unavailable') {
+        if (title !== 'AI Service Unavailable' && !isTestCreationMode) {
             setFile(null);
-            setDocumentDataUri(null);
-            setDocumentText(null);
             if (fileInputRef.current) {
                 fileInputRef.current.value = "";
             }
@@ -132,8 +131,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     };
 
     const handleGenerateTest = async () => {
-        if (!documentDataUri || documentText === null) {
-            toast({ variant: 'destructive', title: "No file selected", description: "Please upload and process a document first." });
+        if (!existingDocument) {
+            toast({ variant: 'destructive', title: "No document context", description: "Something went wrong. Please upload the document again." });
             return;
         }
 
@@ -151,7 +150,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                     setLoadingMessage(`Generating question ${i + 1} of ${settings.numberOfQuestions}...`);
                 }
                 const result = await generateSingleTestQuestion({
-                    documentContent: documentText,
+                    documentContent: existingDocument.text,
                     questionType: settings.questionType,
                     difficulty: settings.difficulty,
                     questionSource: settings.questionSource,
@@ -162,7 +161,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
             }
             
             if (generatedQuestions.length > 0) {
-                onTestGenerated(generatedQuestions, documentText, documentDataUri, settings);
+                onTestGenerated(generatedQuestions, settings);
             } else {
                 handleError("The AI couldn't generate a test from this document. Please try another one.");
             }
@@ -183,11 +182,13 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
         e.preventDefault();
         e.stopPropagation();
+        if (isTestCreationMode) return;
         setIsDragging(true);
     };
     const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
         e.preventDefault();
         e.stopPropagation();
+        if (isTestCreationMode) return;
         setIsDragging(false);
     };
     const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
@@ -197,6 +198,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
     const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
         e.preventDefault();
         e.stopPropagation();
+        if (isTestCreationMode) return;
         setIsDragging(false);
         if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
             handleFileChange(e.dataTransfer.files[0]);
@@ -210,46 +212,17 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         return 'Generate Test';
     }
 
-    return (
-        <div className="w-full max-w-2xl mx-auto flex-grow flex items-center">
-            <Card className="w-full animate-in fade-in-50 duration-500">
-                <CardHeader>
-                    <CardTitle className="text-3xl font-bold text-center font-headline">Create Your Test</CardTitle>
-                    <CardDescription className="text-center">Upload your study material and let AI do the rest.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div
-                        className={cn(
-                            "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors",
-                            isDragging ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'
-                        )}
-                        onClick={() => fileInputRef.current?.click()}
-                        onDrop={handleDrop}
-                        onDragOver={handleDragOver}
-                        onDragEnter={handleDragEnter}
-                        onDragLeave={handleDragLeave}
-                    >
-                        <input
-                            type="file"
-                            ref={fileInputRef}
-                            className="hidden"
-                            onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                            accept=".pdf,.docx,.txt"
-                        />
-                        <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                             <UploadCloud className="h-10 w-10 text-primary" />
-                            {file ? (
-                                <p className="font-semibold text-foreground">{file.name}</p>
-                            ) : (
-                                <>
-                                    <p className="font-semibold text-foreground">Drag & drop your file here</p>
-                                    <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported</p>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    if (isTestCreationMode) {
+        return (
+            <div className="w-full max-w-2xl mx-auto flex-grow flex items-center">
+                 <Card className="w-full animate-in fade-in-50 duration-500">
+                    <CardHeader>
+                        <CardTitle className="text-3xl font-bold text-center font-headline">Create Your Test</CardTitle>
+                        <CardDescription className="text-center">Adjust the settings for the test based on your document: <span className="font-semibold text-primary">{existingDocument.file.name}</span></CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        {/* Settings Form */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                             <Label htmlFor="question-type">Question Type</Label>
                             <Select value={settings.questionType} onValueChange={(value) => setSettings({ ...settings, questionType: value as TestSettings['questionType'] })}>
@@ -323,21 +296,69 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                             </div>
                         )}
                     </div>
-                </CardContent>
-                <CardFooter>
-                    <Button
-                        onClick={handleGenerateTest}
-                        disabled={!documentText || isLoading || isParsing}
-                        className="w-full"
-                        size="lg"
+                    </CardContent>
+                    <CardFooter>
+                        <Button
+                            onClick={handleGenerateTest}
+                            disabled={isLoading}
+                            className="w-full"
+                            size="lg"
+                        >
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {getButtonText()}
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        )
+    }
+
+    return (
+        <div className="w-full max-w-2xl mx-auto flex-grow flex items-center">
+            <Card className="w-full animate-in fade-in-50 duration-500">
+                <CardHeader>
+                    <CardTitle className="text-3xl font-bold text-center font-headline">Upload Your Document</CardTitle>
+                    <CardDescription className="text-center">Upload your study material to get started.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div
+                        className={cn(
+                            "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors",
+                            isDragging ? 'border-primary bg-primary/10' : 'border-border hover:border-primary/50'
+                        )}
+                        onClick={() => fileInputRef.current?.click()}
+                        onDrop={handleDrop}
+                        onDragOver={handleDragOver}
+                        onDragEnter={handleDragEnter}
+                        onDragLeave={handleDragLeave}
                     >
-                        {(isLoading || isParsing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        {getButtonText()}
-                    </Button>
-                </CardFooter>
+                        <input
+                            type="file"
+                            ref={fileInputRef}
+                            className="hidden"
+                            onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
+                            accept=".pdf,.docx,.txt"
+                        />
+                        <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                             <UploadCloud className="h-10 w-10 text-primary" />
+                            {file && !isParsing ? (
+                                <p className="font-semibold text-foreground">{file.name}</p>
+                            ) : isParsing ? (
+                                 <div className="flex flex-col items-center gap-2">
+                                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                    <p className="font-semibold text-foreground">{loadingMessage}</p>
+                                 </div>
+                            ) : (
+                                <>
+                                    <p className="font-semibold text-foreground">Drag & drop your file here</p>
+                                    <p>or click to browse</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported</p>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </CardContent>
             </Card>
         </div>
     );
 }
-
-    

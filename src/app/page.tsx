@@ -3,20 +3,29 @@
 import { useState } from 'react';
 import { Header } from '@/components/app/header';
 import { UploadView } from '@/components/app/upload-view';
+import { StudyView } from '@/components/app/study-view';
 import { TestView } from '@/components/app/test-view';
 import { ResultsView } from '@/components/app/results-view';
 import type { TestResult, TestSettings, Question } from '@/lib/types';
 
 export default function Home() {
-    const [view, setView] = useState<'upload' | 'testing' | 'results'>('upload');
-    const [documentInfo, setDocumentInfo] = useState<{ text: string; dataUri: string; } | null>(null);
+    const [view, setView] = useState<'upload' | 'studying' | 'testing' | 'results'>('upload');
+    const [documentInfo, setDocumentInfo] = useState<{ text: string; dataUri: string; file: File; } | null>(null);
     const [initialQuestions, setInitialQuestions] = useState<Question[]>([]);
     const [results, setResults] = useState<TestResult[]>([]);
     const [testSettings, setTestSettings] = useState<TestSettings | null>(null);
 
-    const handleTestGenerated = (generatedQuestions: Question[], docText: string, docDataUri: string, settings: TestSettings) => {
+    const handleDocumentUploaded = (docText: string, docDataUri: string, docFile: File) => {
+        setDocumentInfo({ text: docText, dataUri: docDataUri, file: docFile });
+        setView('studying');
+    };
+
+    const handleStartTestCreation = () => {
+        setView('upload'); // Reuse upload view for test settings
+    }
+
+    const handleTestGenerated = (generatedQuestions: Question[], settings: TestSettings) => {
         setInitialQuestions(generatedQuestions);
-        setDocumentInfo({ text: docText, dataUri: docDataUri });
         setTestSettings(settings);
         setView('testing');
     };
@@ -34,20 +43,33 @@ export default function Home() {
         setTestSettings(null);
     };
 
-    return (
-        <div className="flex flex-col min-h-screen bg-background text-foreground">
-            <Header />
-            <main className="flex-grow container mx-auto px-4 py-8 flex flex-col">
-                {view === 'upload' && <UploadView onTestGenerated={handleTestGenerated} />}
-                {view === 'testing' && documentInfo && testSettings && (
+    const renderView = () => {
+        switch (view) {
+            case 'upload':
+                return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} existingDocument={documentInfo} />;
+            case 'studying':
+                return documentInfo && <StudyView document={documentInfo.file} documentText={documentInfo.text} onStartTest={handleStartTestCreation} />;
+            case 'testing':
+                return documentInfo && testSettings && (
                     <TestView
                         initialQuestions={initialQuestions}
                         documentInfo={documentInfo}
                         settings={testSettings}
                         onTestFinished={handleTestFinished}
                     />
-                )}
-                {view === 'results' && <ResultsView results={results} onStartNew={handleStartNew} />}
+                );
+            case 'results':
+                return <ResultsView results={results} onStartNew={handleStartNew} />;
+            default:
+                return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} />;
+        }
+    }
+
+    return (
+        <div className="flex flex-col min-h-screen bg-background text-foreground">
+            <Header />
+            <main className="flex-grow container mx-auto px-4 py-8 flex flex-col">
+                {renderView()}
             </main>
         </div>
     );
