@@ -6,8 +6,6 @@ import type { TestResult } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
-import { PieChart, Pie, Cell } from "recharts"
 import { CheckCircle2, XCircle, Download } from 'lucide-react';
 
 type ResultsViewProps = {
@@ -15,20 +13,51 @@ type ResultsViewProps = {
     onStartNew: () => void;
 };
 
+
+const PieChart = ({ score, size = 200 }: { score: number, size?: number }) => {
+    const strokeWidth = 15;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (score / 100) * circumference;
+
+    return (
+        <div className="relative" style={{ width: size, height: size }}>
+            <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90 transform">
+                {/* Background Circle */}
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    stroke="hsl(var(--secondary))"
+                    strokeWidth={strokeWidth}
+                    fill="transparent"
+                />
+                {/* Foreground Circle */}
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    stroke="hsl(var(--chart-1))"
+                    strokeWidth={strokeWidth}
+                    fill="transparent"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={offset}
+                    strokeLinecap="round"
+                    className="transition-all duration-1000 ease-in-out"
+                />
+            </svg>
+             <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <p className="text-5xl font-bold" style={{color: 'hsl(var(--chart-1))'}}>{Math.round(score)}%</p>
+            </div>
+        </div>
+    );
+};
+
+
 export function ResultsView({ results, onStartNew }: ResultsViewProps) {
     const correctAnswers = results.filter(r => r.isCorrect).length;
     const totalQuestions = results.length;
     const scorePercentage = totalQuestions > 0 ? (correctAnswers / totalQuestions) * 100 : 0;
-
-    const chartData = [
-        { name: 'Correct', value: correctAnswers, fill: 'hsl(var(--chart-1))' },
-        { name: 'Incorrect', value: totalQuestions - correctAnswers, fill: 'hsl(var(--destructive))' },
-    ];
-    
-    const chartConfig = {
-      correct: { label: "Correct", color: "hsl(var(--chart-1))" },
-      incorrect: { label: "Incorrect", color: "hsl(var(--destructive))" },
-    }
 
     const handleDownloadPdf = () => {
         const doc = new jsPDF();
@@ -59,8 +88,8 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
             styles: { cellPadding: 2, fontSize: 8, cellWidth: 'wrap' },
             columnStyles: {
                 0: { cellWidth: 10 },
-                1: { cellWidth: 60 },
-                2: { cellWidth: 40 },
+                1: { cellWidth: 'auto' },
+                2: { cellWidth: 'auto' },
                 3: { cellWidth: 20 },
                 4: { cellWidth: 'auto' }
             }
@@ -79,20 +108,11 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                 <CardContent className="space-y-8">
                     <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8">
                         <div className="flex-shrink-0">
-                             <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[180px] md:h-[200px]">
-                                <PieChart>
-                                    <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
-                                    <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5} stroke="hsl(var(--card))">
-                                        {chartData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                                        ))}
-                                    </Pie>
-                                </PieChart>
-                            </ChartContainer>
+                           <PieChart score={scorePercentage} />
                         </div>
                         <div className="text-center md:text-left">
-                            <p className="text-6xl font-bold" style={{color: 'hsl(var(--chart-1))'}}>{Math.round(scorePercentage)}%</p>
-                            <p className="text-2xl text-muted-foreground font-semibold">{correctAnswers} / {totalQuestions} Correct</p>
+                            
+                            <p className="text-3xl text-muted-foreground font-semibold">{correctAnswers} / {totalQuestions} Correct</p>
                         </div>
                     </div>
                     
@@ -110,6 +130,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                                             )}
                                             <span className="truncate flex-1 text-left">Question {index + 1}: {result.question.question}</span>
                                         </div>
+
                                     </AccordionTrigger>
                                     <AccordionContent className="space-y-3 pl-8">
                                         <p><strong>Your Answer:</strong> <span className="font-mono p-1 bg-muted rounded text-sm">{result.userAnswer || 'Skipped'}</span></p>
