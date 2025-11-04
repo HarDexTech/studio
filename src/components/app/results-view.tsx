@@ -56,7 +56,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
             body: tableRows,
             startY: 40,
             headStyles: { fillColor: [44, 43, 60] },
-            styles: { cellPadding: 2, fontSize: 8 },
+            styles: { cellPadding: 2, fontSize: 8, cellWidth: 'wrap' },
             columnStyles: {
                 0: { cellWidth: 10 },
                 1: { cellWidth: 60 },
@@ -125,7 +125,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                             Take a New Test
                         </Button>
                         <Button onClick={handleDownloadPdf} variant="outline" size="lg">
-                            <Download className="mr-2" />
+                            <Download className="mr-2 h-4 w-4" />
                             Download PDF
                         </Button>
                     </div>

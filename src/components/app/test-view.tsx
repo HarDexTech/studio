@@ -44,6 +44,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const [results, setResults] = useState<TestResult[]>([]);
     const [currentResult, setCurrentResult] = useState<ValidateUserAnswerOutput | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [isGenerating, setIsGenerating] = useState(false);
     const [loadingStep, setLoadingStep] = useState(0);
     const [isAnswered, setIsAnswered] = useState(false);
     
@@ -59,17 +60,15 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     // Background question generation
     useEffect(() => {
         const generateRemainingQuestions = async () => {
-            // This ensures we only run this process once.
             if (backgroundGenerationStarted.current || questions.length >= totalQuestionsToGenerate) {
                 return;
             }
             backgroundGenerationStarted.current = true;
+            setIsGenerating(true);
             
-            // Create a mutable copy of the questions for our loop
             let currentGeneratedQuestions = [...questions];
 
             for (let i = currentGeneratedQuestions.length; i < totalQuestionsToGenerate; i++) {
-                // Smart Pause: Wait if the AI is currently validating an answer.
                 while (isLoading) {
                     await new Promise(resolve => setTimeout(resolve, 500));
                 }
@@ -80,23 +79,22 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         questionType: settings.questionType,
                         difficulty: settings.difficulty,
                         questionSource: settings.questionSource,
-                        existingQuestions: currentGeneratedQuestions, // Use up-to-date list
+                        existingQuestions: currentGeneratedQuestions,
                     });
                     if (result.question) {
                         currentGeneratedQuestions.push(result.question);
-                        // Update the main state with the new question
                         setQuestions([...currentGeneratedQuestions]);
                     }
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
-                    // Optional: decide how to handle a failed generation. Maybe retry or just skip.
                 }
             }
+            setIsGenerating(false);
         };
 
         generateRemainingQuestions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isLoading]);
+    }, []);
 
 
      useEffect(() => {
@@ -105,7 +103,6 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         if (timeLeft === 0) {
             const finalResults = [...results];
              if (results.length < questions.length) {
-                // Add skipped result for the current question
                 if (!results.find(r => r.question === currentQuestion)) {
                     finalResults.push({
                         question: currentQuestion,
@@ -114,7 +111,6 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         feedback: "Time ran out and this question was skipped.",
                     });
                 }
-                // Add skipped results for all remaining questions
                 for (let i = currentQuestionIndex + 1; i < questions.length; i++) {
                     finalResults.push({
                         question: questions[i],
@@ -125,17 +121,19 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 }
             }
             onTestFinished(finalResults);
+            return;
         }
+
         if (!timeLeft) return;
 
         const intervalId = setInterval(() => {
-            if (!isLoading) { // Pause timer while validating
+            if (!isLoading && !isGenerating) {
                 setTimeLeft(prev => prev! - 1);
             }
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, questions, isLoading]);
+    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, questions, isLoading, isGenerating]);
 
 
     useEffect(() => {
@@ -223,7 +221,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     }
     
     const questionsAvailable = questions.length;
-    const isNextQuestionReady = questions.length >= currentQuestionIndex + 2;
+    const isNextQuestionReady = questions.length > currentQuestionIndex + 1;
     const isTestFinished = currentQuestionIndex >= totalQuestionsToGenerate - 1;
 
 
@@ -231,12 +229,12 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center">
             <div className="flex justify-between items-center mb-4 gap-4">
                  <div className="flex-1">
-                    <Progress value={progress} className="w-full" />
+                    <Progress value={progress} className="w-full h-4" />
                  </div>
                  <div className="flex items-center gap-4">
                     {timeLeft !== null && (
                         <div className="flex items-center gap-2 text-lg font-semibold text-primary shrink-0">
-                            {isLoading ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
+                            {isLoading || isGenerating ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
                             <span>{formatTime(timeLeft)}</span>
                         </div>
                     )}
@@ -315,7 +313,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                             </>
                         ) : (
                             <Button onClick={handleNext} className="w-full sm:w-auto" disabled={!isNextQuestionReady && !isTestFinished}>
-                                 {(!isNextQuestionReady && !isTestFinished) ? (
+                                 {isGenerating && !isNextQuestionReady ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         <span>Preparing next question...</span>
