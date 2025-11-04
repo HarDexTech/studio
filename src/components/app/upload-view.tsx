@@ -12,11 +12,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
 import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson } from 'lucide-react';
-import type { TestSettings } from '@/lib/types';
+import type { TestSettings, Question } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type UploadViewProps = {
-    onTestGenerated: (questions: string[], documentText: string, documentDataUri: string, settings: TestSettings) => void;
+    onTestGenerated: (questions: Question[], documentText: string, documentDataUri: string, settings: TestSettings) => void;
 };
 
 const parsingSteps = [
@@ -144,7 +144,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
         
         setLoadingMessage(useBatching ? `Generating initial batch of ${questionsToGenerate} questions...` : 'Warming up the AI...');
 
-        const generatedQuestions: string[] = [];
+        const generatedQuestions: Question[] = [];
         try {
             for (let i = 0; i < questionsToGenerate; i++) {
                 if (!useBatching) {
@@ -155,14 +155,10 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                     questionType: settings.questionType,
                     difficulty: settings.difficulty,
                     questionSource: settings.questionSource,
-                    existingQuestions: generatedQuestions,
+                    existingQuestions: generatedQuestions.map(q => q.question),
                 });
 
-                if (result.question) {
-                    generatedQuestions.push(result.question);
-                } else {
-                    throw new Error("The AI failed to generate a question.");
-                }
+                generatedQuestions.push(result);
             }
             
             if (generatedQuestions.length > 0) {

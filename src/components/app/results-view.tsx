@@ -43,7 +43,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
         results.forEach((result, index) => {
             const row = [
                 index + 1,
-                result.question,
+                result.question.question,
                 result.userAnswer || 'Skipped',
                 result.isCorrect ? 'Correct' : 'Incorrect',
                 result.feedback
@@ -108,7 +108,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                                             ) : (
                                                 <XCircle className="h-5 w-5 text-destructive flex-shrink-0" />
                                             )}
-                                            <span className="truncate flex-1 text-left">Question {index + 1}: {result.question}</span>
+                                            <span className="truncate flex-1 text-left">Question {index + 1}: {result.question.question}</span>
                                         </div>
                                     </AccordionTrigger>
                                     <AccordionContent className="space-y-3 pl-8">

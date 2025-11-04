@@ -17,13 +17,40 @@ const GenerateSingleTestQuestionInputSchema = z.object({
   questionType: z.enum(['multiple choice', 'fill-in-the-blank', 'theory', 'true or false', 'all']).describe('The type of question for the generated test.'),
   difficulty: z.enum(['easy', 'medium', 'hard']).describe('The difficulty level of the question.'),
   questionSource: z.enum(['strict', 'formed']).describe('The source of the question.'),
-  existingQuestions: z.array(z.string()).describe('An array of questions that have already been generated in this test session to avoid duplicates.'),
+  existingQuestions: z.array(z.string()).describe('An array of question texts that have already been generated in this test session to avoid duplicates.'),
 });
 export type GenerateSingleTestQuestionInput = z.infer<typeof GenerateSingleTestQuestionInputSchema>;
 
-const GenerateSingleTestQuestionOutputSchema = z.object({
-  question: z.string().describe('The single test question generated.'),
+const MultipleChoiceSchema = z.object({
+  type: z.literal('multiple choice'),
+  question: z.string().describe('The multiple choice question text.'),
+  choices: z.array(z.string()).min(4).max(4).describe('An array of exactly 4 possible answers.'),
+  correctAnswer: z.string().describe('The correct answer from the choices.'),
 });
+
+const TrueFalseSchema = z.object({
+  type: z.literal('true or false'),
+  question: z.string().describe('The true or false statement.'),
+  correctAnswer: z.boolean().describe('Whether the statement is true or false.'),
+});
+
+const FillInTheBlankSchema = z.object({
+  type: z.literal('fill-in-the-blank'),
+  question: z.string().describe('The sentence with a blank, represented as "____".'),
+});
+
+const TheorySchema = z.object({
+  type: z.literal('theory'),
+  question: z.string().describe('The open-ended theory question.'),
+});
+
+
+const GenerateSingleTestQuestionOutputSchema = z.union([
+    MultipleChoiceSchema,
+    TrueFalseSchema,
+    FillInTheBlankSchema,
+    TheorySchema
+]);
 export type GenerateSingleTestQuestionOutput = z.infer<typeof GenerateSingleTestQuestionOutputSchema>;
 
 export async function generateSingleTestQuestion(input: GenerateSingleTestQuestionInput): Promise<GenerateSingleTestQuestionOutput> {
@@ -61,6 +88,12 @@ Existing Questions:
 {{#each existingQuestions}}
 - {{{this}}}
 {{/each}}
+
+**CRITICAL INSTRUCTIONS FOR RESPONSE FORMAT:**
+- For **'multiple choice'**: You must provide the question text, an array of 4 choices, and the correct answer. The correct answer MUST be one of the choices.
+- For **'true or false'**: You must provide the question statement and the boolean correct answer.
+- For **'fill-in-the-blank'**: You must provide the question sentence containing a blank, like "____".
+- For **'theory'**: You must provide an open-ended question.
 
 Document Content:
 \`\`\`

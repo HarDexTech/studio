@@ -16,6 +16,7 @@ const ValidateUserAnswerInputSchema = z.object({
     .string()
     .describe('The complete text content of the study document.'),
   question: z.string().describe('The question asked in the test.'),
+  questionType: z.string().describe('The type of question asked.'),
   userAnswer: z.string().describe('The answer provided by the user.'),
   questionSource: z.enum(['strict', 'formed']).describe('The source of the questions.'),
 });
@@ -42,6 +43,7 @@ Study Document Content:
 {{{documentContent}}}
 \`\`\`
 
+Question Type: {{{questionType}}}
 Question:
 "{{{question}}}"
 
@@ -71,6 +73,7 @@ Common Instructions:
 1.  **Provide Feedback**:
     *   If correct, briefly confirm it and state the correct fact. Example: "Correct. The document states that..." or "Correct. Your answer accurately reflects the concept of..."
     *   If incorrect, explain clearly and concisely why it is wrong, citing the correct information. For example: "Incorrect. The document states that..." or "Incorrect. The concept is actually..."
+    *   For 'multiple choice' or 'true or false' questions, if the user is wrong, your feedback must include the correct answer.
     *   Keep feedback brief and to the point.
 2.  **Final Check**: Your evaluation must be consistent with the selected mode (Strict or Formed).
 `,

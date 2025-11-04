@@ -5,16 +5,16 @@ import { Header } from '@/components/app/header';
 import { UploadView } from '@/components/app/upload-view';
 import { TestView } from '@/components/app/test-view';
 import { ResultsView } from '@/components/app/results-view';
-import type { TestResult, TestSettings } from '@/lib/types';
+import type { TestResult, TestSettings, Question } from '@/lib/types';
 
 export default function Home() {
     const [view, setView] = useState<'upload' | 'testing' | 'results'>('upload');
     const [documentInfo, setDocumentInfo] = useState<{ text: string; dataUri: string; } | null>(null);
-    const [initialQuestions, setInitialQuestions] = useState<string[]>([]);
+    const [initialQuestions, setInitialQuestions] = useState<Question[]>([]);
     const [results, setResults] = useState<TestResult[]>([]);
     const [testSettings, setTestSettings] = useState<TestSettings | null>(null);
 
-    const handleTestGenerated = (generatedQuestions: string[], docText: string, docDataUri: string, settings: TestSettings) => {
+    const handleTestGenerated = (generatedQuestions: Question[], docText: string, docDataUri: string, settings: TestSettings) => {
         setInitialQuestions(generatedQuestions);
         setDocumentInfo({ text: docText, dataUri: docDataUri });
         setTestSettings(settings);

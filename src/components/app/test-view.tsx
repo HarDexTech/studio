@@ -4,11 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { validateUserAnswer } from '@/ai/flows/validate-user-answer';
 import type { ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
-import type { TestResult, TestSettings } from '@/lib/types';
+import type { TestResult, TestSettings, Question, MultipleChoiceQuestion } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -25,7 +27,7 @@ import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut } from 'lucide
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
-    initialQuestions: string[];
+    initialQuestions: Question[];
     documentInfo: { text: string; dataUri: string; };
     settings: TestSettings;
     onTestFinished: (results: TestResult[]) => void;
@@ -50,7 +52,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
-    const [questions, setQuestions] = useState<string[]>(initialQuestions);
+    const [questions, setQuestions] = useState<Question[]>(initialQuestions);
     const backgroundGenerationStarted = useRef(false);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
@@ -79,12 +81,12 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         questionType: settings.questionType,
                         difficulty: settings.difficulty,
                         questionSource: settings.questionSource,
-                        existingQuestions: currentGeneratedQuestions,
+                        existingQuestions: currentGeneratedQuestions.map(q => q.question),
                     });
-                    if (result.question) {
-                        currentGeneratedQuestions.push(result.question);
-                        setQuestions([...currentGeneratedQuestions]);
-                    }
+                    
+                    currentGeneratedQuestions.push(result);
+                    setQuestions([...currentGeneratedQuestions]);
+                    
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
                 }
@@ -103,7 +105,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         if (timeLeft === 0) {
             const finalResults = [...results];
              if (results.length < questions.length) {
-                if (!results.find(r => r.question === currentQuestion)) {
+                if (!results.find(r => r.question.question === currentQuestion.question)) {
                     finalResults.push({
                         question: currentQuestion,
                         userAnswer: '',
@@ -155,15 +157,42 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const handleAnswerSubmit = async () => {
         setIsLoading(true);
         setLoadingStep(0);
+        
+        let finalAnswer = userAnswer;
+        let isPredefinedCorrect = false;
+
+        if (currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false') {
+            if (userAnswer === '') {
+                 toast({
+                    variant: 'destructive',
+                    title: 'No Answer Selected',
+                    description: 'Please select an option before submitting.',
+                });
+                setIsLoading(false);
+                return;
+            }
+            isPredefinedCorrect = userAnswer === String((currentQuestion as any).correctAnswer);
+        }
+        
         try {
-            const validationResult = await validateUserAnswer({
-                documentContent: documentInfo.text,
-                question: currentQuestion,
-                userAnswer: userAnswer,
-                questionSource: settings.questionSource,
-            });
+             let validationResult: ValidateUserAnswerOutput;
+             if(currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false') {
+                const feedback = isPredefinedCorrect 
+                    ? "Correct!" 
+                    : `Incorrect. The correct answer is ${(currentQuestion as any).correctAnswer}.`;
+                validationResult = { isCorrect: isPredefinedCorrect, feedback: feedback };
+             } else {
+                validationResult = await validateUserAnswer({
+                    documentContent: documentInfo.text,
+                    question: currentQuestion.question,
+                    questionType: currentQuestion.type,
+                    userAnswer: finalAnswer,
+                    questionSource: settings.questionSource,
+                });
+             }
+            
             setCurrentResult(validationResult);
-            setResults(prev => [...prev, { question: currentQuestion, userAnswer, ...validationResult }]);
+            setResults(prev => [...prev, { question: currentQuestion, userAnswer: finalAnswer, ...validationResult }]);
             setIsAnswered(true);
         } catch (error) {
             console.error(error);
@@ -177,7 +206,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     description: 'The AI model is currently overloaded. Please try again in a moment.',
                 });
             }
-            const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer due to an AI service error." };
+            const errorResult = { question: currentQuestion, userAnswer: finalAnswer, isCorrect: false, feedback: "Couldn't validate the answer due to an AI service error." };
             setCurrentResult(errorResult);
             setResults(prev => [...prev, errorResult]);
             setIsAnswered(true);
@@ -220,6 +249,56 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     }
     
+    const renderAnswerInput = () => {
+        switch (currentQuestion.type) {
+            case 'multiple choice':
+                const mcq = currentQuestion as MultipleChoiceQuestion;
+                return (
+                    <RadioGroup value={userAnswer} onValueChange={setUserAnswer} disabled={isAnswered || isLoading}>
+                        {mcq.choices.map((choice, index) => (
+                            <div key={index} className="flex items-center space-x-2">
+                                <RadioGroupItem value={choice} id={`choice-${index}`} />
+                                <Label htmlFor={`choice-${index}`}>{choice}</Label>
+                            </div>
+                        ))}
+                    </RadioGroup>
+                );
+            case 'true or false':
+                 return (
+                    <div className="flex gap-4">
+                        <Button
+                            variant={userAnswer === 'true' ? 'default' : 'outline'}
+                            onClick={() => setUserAnswer('true')}
+                            disabled={isAnswered || isLoading}
+                            className="flex-1"
+                        >
+                            True
+                        </Button>
+                        <Button
+                             variant={userAnswer === 'false' ? 'default' : 'outline'}
+                             onClick={() => setUserAnswer('false')}
+                             disabled={isAnswered || isLoading}
+                             className="flex-1"
+                        >
+                            False
+                        </Button>
+                    </div>
+                );
+            case 'fill-in-the-blank':
+            case 'theory':
+            default:
+                return (
+                    <Textarea
+                        placeholder="Your answer here..."
+                        value={userAnswer}
+                        onChange={(e) => setUserAnswer(e.target.value)}
+                        rows={5}
+                        disabled={isAnswered || isLoading}
+                    />
+                );
+        }
+    };
+    
     const questionsAvailable = questions.length;
     const isNextQuestionReady = questions.length > currentQuestionIndex + 1;
     const isTestFinished = currentQuestionIndex >= totalQuestionsToGenerate - 1;
@@ -253,14 +332,10 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <p className="text-lg font-medium">{currentQuestion}</p>
-                    <Textarea
-                        placeholder="Your answer here..."
-                        value={userAnswer}
-                        onChange={(e) => setUserAnswer(e.target.value)}
-                        rows={5}
-                        disabled={isAnswered || isLoading}
-                    />
+                    <p className="text-lg font-medium">{currentQuestion.question}</p>
+                    
+                    {renderAnswerInput()}
+                    
                     {isAnswered && currentResult && (
                          <Alert variant={currentResult.isCorrect ? 'default' : 'destructive'} className={currentResult.isCorrect ? 'border-green-500/50 bg-green-500/10' : 'border-destructive/50'}>
                             {currentResult.isCorrect ? (
