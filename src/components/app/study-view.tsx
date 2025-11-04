@@ -89,34 +89,62 @@ function QnaSection({ documentText }: { documentText: string }) {
 function DocumentPreview({ file, textContent }: { file: File, textContent: string }) {
     const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const renderTask = useRef<pdfjs.RenderTask | null>(null);
 
     useEffect(() => {
-        if (file.type === 'application/pdf') {
+        let isCancelled = false;
+
+        const renderPdf = async () => {
+            if (file.type !== 'application/pdf' || !canvasRef.current) return;
+
             const reader = new FileReader();
             reader.readAsArrayBuffer(file);
             reader.onload = async (e) => {
+                if (isCancelled) return;
                 const arrayBuffer = e.target?.result as ArrayBuffer;
                 if (arrayBuffer && canvasRef.current) {
                     try {
                         pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
                         const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+                        if (isCancelled) return;
+                        
                         const page = await pdf.getPage(1);
                         const viewport = page.getViewport({ scale: 1 });
                         const canvas = canvasRef.current;
                         const context = canvas.getContext('2d');
+
                         if (context) {
                             canvas.height = viewport.height;
                             canvas.width = viewport.width;
-                            const renderContext = { canvasContext: context, viewport: viewport };
-                            await page.render(renderContext).promise;
-                            setPdfPreviewUrl(canvas.toDataURL());
+                            
+                            const task = page.render({ canvasContext: context, viewport: viewport });
+                            renderTask.current = task;
+                            
+                            await task.promise;
+
+                            if (!isCancelled) {
+                                setPdfPreviewUrl(canvas.toDataURL());
+                            }
+                            renderTask.current = null;
                         }
-                    } catch (error) {
-                        console.error("Failed to render PDF preview:", error);
+                    } catch (error: any) {
+                        if (error.name !== 'RenderingCancelledException') {
+                            console.error("Failed to render PDF preview:", error);
+                        }
                     }
                 }
             };
-        }
+        };
+
+        renderPdf();
+
+        return () => {
+            isCancelled = true;
+            if (renderTask.current) {
+                renderTask.current.cancel();
+                renderTask.current = null;
+            }
+        };
     }, [file]);
 
     return (
