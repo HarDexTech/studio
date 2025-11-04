@@ -32,16 +32,16 @@ export async function generateSingleTestQuestion(input: GenerateSingleTestQuesti
 
 const prompt = ai.definePrompt({
   name: 'generateSingleTestQuestionPrompt',
-  input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean() })},
+  input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean(), isAllTypes: z.boolean() })},
   output: {schema: GenerateSingleTestQuestionOutputSchema},
   prompt: `You are an expert test generator that creates one high-quality test question from an uploaded document.
 
 Your main instruction is to generate a single question of the type specified in 'questionType'.
-{{#ifCond questionType '==' 'all'}}
+{{#if isAllTypes}}
 The 'questionType' is 'all', so you must randomly choose one type from the following list for the question you will generate: "multiple choice", "fill-in-the-blank", "theory", or "true or false".
 {{else}}
 You MUST generate a '{{questionType}}' question.
-{{/ifCond}}
+{{/if}}
 
 The question must have a genuine '{{difficulty}}' difficulty level.
 - 'easy' questions should be straightforward recall from the text.
@@ -79,7 +79,8 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
   },
   async input => {
     const isStrict = input.questionSource === 'strict';
-    const {output} = await prompt({...input, isStrict});
+    const isAllTypes = input.questionType === 'all';
+    const {output} = await prompt({...input, isStrict, isAllTypes});
     return output!;
   }
 );
