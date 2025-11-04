@@ -71,15 +71,15 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
 
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col items-center justify-center animate-in fade-in-50 duration-500">
-            <Card className="w-full text-center">
-                <CardHeader>
+            <Card className="w-full">
+                <CardHeader className="text-center">
                     <CardTitle className="text-4xl font-bold font-headline">Test Complete!</CardTitle>
                     <CardDescription>Here's how you did.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-8">
-                    <div className="flex flex-col md:flex-row items-center justify-center gap-8">
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8">
                         <div className="flex-shrink-0">
-                             <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[200px]">
+                             <ChartContainer config={chartConfig} className="mx-auto aspect-square h-[180px] md:h-[200px]">
                                 <PieChart>
                                     <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
                                     <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={60} strokeWidth={5} stroke="hsl(var(--card))">
@@ -90,15 +90,15 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                                 </PieChart>
                             </ChartContainer>
                         </div>
-                        <div className="text-left">
+                        <div className="text-center md:text-left">
                             <p className="text-6xl font-bold" style={{color: 'hsl(var(--chart-2))'}}>{Math.round(scorePercentage)}%</p>
                             <p className="text-2xl text-muted-foreground font-semibold">{correctAnswers} / {totalQuestions} Correct</p>
                         </div>
                     </div>
                     
                     <div>
-                        <h3 className="text-xl font-semibold mb-4">Review Your Answers</h3>
-                        <Accordion type="single" collapsible className="w-full text-left">
+                        <h3 className="text-xl font-semibold mb-4 text-center">Review Your Answers</h3>
+                        <Accordion type="single" collapsible className="w-full">
                             {results.map((result, index) => (
                                 <AccordionItem value={`item-${index}`} key={index}>
                                     <AccordionTrigger>
@@ -120,7 +120,7 @@ export function ResultsView({ results, onStartNew }: ResultsViewProps) {
                         </Accordion>
                     </div>
 
-                    <div className="flex flex-wrap justify-center gap-4">
+                    <div className="flex flex-wrap justify-center gap-4 pt-4">
                         <Button onClick={onStartNew} size="lg">
                             Take a New Test
                         </Button>

@@ -68,7 +68,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             }
             
             // Create a mutable copy of the questions for our loop
-            const currentGeneratedQuestions = [...questions];
+            let currentGeneratedQuestions = [...questions];
 
             for (let i = currentGeneratedQuestions.length; i < totalQuestionsToGenerate; i++) {
                 // Smart Pause: Wait if the AI is currently validating an answer.
@@ -180,12 +180,11 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     title: 'AI Service Unavailable',
                     description: 'The AI model is currently overloaded. Please try again in a moment.',
                 });
-            } else {
-                 const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer due to an error." };
-                 setCurrentResult(errorResult);
-                 setResults(prev => [...prev, errorResult]);
-                 setIsAnswered(true);
             }
+            const errorResult = { question: currentQuestion, userAnswer, isCorrect: false, feedback: "Couldn't validate the answer due to an AI service error." };
+            setCurrentResult(errorResult);
+            setResults(prev => [...prev, errorResult]);
+            setIsAnswered(true);
         } finally {
             setIsLoading(false);
         }
@@ -226,6 +225,9 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     }
     
     const questionsAvailable = questions.length;
+    const isNextQuestionReady = questions.length >= currentQuestionIndex + 2;
+    const isTestFinished = currentQuestionIndex >= totalQuestionsToGenerate - 1;
+
 
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center">
@@ -314,11 +316,13 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                               </Button>
                             </>
                         ) : (
-                            <Button onClick={handleNext} className="w-full" disabled={questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate}>
-                                 {(questions.length < currentQuestionIndex + 2 && questions.length < totalQuestionsToGenerate) ? <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    <span>Preparing next question...</span>
-                                 </> : currentQuestionIndex < totalQuestionsToGenerate - 1 ? 'Next Question' : 'Finish Test'
+                            <Button onClick={handleNext} className="w-full sm:w-auto" disabled={!isNextQuestionReady && !isTestFinished}>
+                                 {(!isNextQuestionReady && !isTestFinished) ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        <span>Preparing next question...</span>
+                                    </>
+                                 ) : isTestFinished ? 'Finish Test' : 'Next Question'
                                  }
                             </Button>
                         )}

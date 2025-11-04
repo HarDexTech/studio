@@ -88,8 +88,8 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                 return;
             }
             let text = '';
-            if (selectedFile.type === 'application/pdf') {
-                try {
+            try {
+                 if (selectedFile.type === 'application/pdf') {
                     pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
                     const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
                     for (let i = 1; i <= pdf.numPages; i++) {
@@ -97,17 +97,20 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                         const content = await page.getTextContent();
                         text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
                     }
-                } catch (error) {
-                    handleError('Failed to parse PDF file.');
-                    return;
+                } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+                    const result = await mammoth.extractRawText({ arrayBuffer });
+                    text = result.value;
+                } else if (selectedFile.type.startsWith('text/')) {
+                    text = new TextDecoder().decode(arrayBuffer);
+                } else {
+                     handleError("Unsupported file type. Please use PDF, DOCX, or a plain text file.");
+                     return;
                 }
-            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-                const result = await mammoth.extractRawText({ arrayBuffer });
-                text = result.value;
-            } else {
-                 handleError("Unsupported file type. Only PDF and DOCX are fully supported.");
+            } catch (error) {
+                 handleError('Failed to parse the document.');
                  return;
             }
+
             setDocumentText(text);
             setIsParsing(false);
         };
@@ -235,7 +238,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                             ref={fileInputRef}
                             className="hidden"
                             onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                            accept=".pdf,.docx"
+                            accept=".pdf,.docx,.txt"
                         />
                         <div className="flex flex-col items-center gap-2 text-muted-foreground">
                              <UploadCloud className="h-10 w-10 text-primary" />
@@ -245,7 +248,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                                 <>
                                     <p className="font-semibold text-foreground">Drag & drop your file here</p>
                                     <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF & DOCX supported</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported</p>
                                 </>
                             )}
                         </div>
@@ -333,7 +336,7 @@ export function UploadView({ onTestGenerated }: UploadViewProps) {
                     </div>
                 </CardContent>
                 <CardFooter>
-                    <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" size="lg">
+                    <Button onClick={handleGenerateTest} disabled={isLoading || isParsing || !file} className="w-full bg-primary hover:bg-primary/90 text-primary-foreground" size="lg">
                         {(isLoading || isParsing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {getButtonText()}
                     </Button>
