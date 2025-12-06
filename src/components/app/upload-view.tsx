@@ -102,7 +102,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
             } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
                 const result = await mammoth.extractRawText({ arrayBuffer: arrayBufferResult });
                 text = result.value;
-            } else if (selectedFile.type.startsWith('text/')) {
+            } else if (selectedFile.type === 'text/plain' || selectedFile.type.startsWith('text/')) {
                 text = new TextDecoder().decode(arrayBufferResult);
             } else {
                  handleError("Unsupported file type. Please use PDF, DOCX, or a plain text file.");
