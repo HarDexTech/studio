@@ -134,43 +134,48 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
 
      useEffect(() => {
-        if (!settings.timerEnabled) return;
+        if (!settings.timerEnabled || timeLeft === null) return;
 
-        if (timeLeft === 0) {
+        if (timeLeft <= 0) {
             const finalResults = [...results];
-             if (results.length < questions.length) {
-                if (!results.find(r => r.question.question === currentQuestion.question)) {
-                    finalResults.push({
-                        question: currentQuestion,
-                        userAnswer: '',
-                        isCorrect: false,
-                        feedback: "Time ran out and this question was skipped.",
-                    });
-                }
-                for (let i = currentQuestionIndex + 1; i < questions.length; i++) {
-                    finalResults.push({
-                        question: questions[i],
+            const answeredQuestions = new Set(results.map(r => r.question.question));
+
+            // Add the current question if it hasn't been answered
+            if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
+                 finalResults.push({
+                    question: currentQuestion,
+                    userAnswer: '',
+                    isCorrect: false,
+                    feedback: "Time ran out and this question was skipped.",
+                });
+                answeredQuestions.add(currentQuestion.question);
+            }
+            
+            // Add any remaining un-reached questions
+            questions.forEach(q => {
+                if (!answeredQuestions.has(q.question)) {
+                     finalResults.push({
+                        question: q,
                         userAnswer: '',
                         isCorrect: false,
                         feedback: "Time ran out before reaching this question.",
                     });
                 }
-            }
+            });
+            
             onTestFinished(finalResults);
             return;
         }
 
-        if (!timeLeft) return;
-
         const intervalId = setInterval(() => {
             // Pause timer if AI is busy
             if (!isLoading && !isGenerating) {
-                setTimeLeft(prev => prev! - 1);
+                setTimeLeft(prev => (prev !== null ? prev - 1 : null));
             }
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, currentQuestionIndex, questions, isLoading, isGenerating]);
+    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, questions, isLoading, isGenerating]);
 
 
     useEffect(() => {
@@ -250,7 +255,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 isCorrect: false,
                 feedback: isServiceUnavailable ? "Couldn't validate the answer due to an AI service error. The model is overloaded." : "Couldn't validate the answer due to an unexpected error."
             };
-            setCurrentResult(errorResult);
+            setCurrentResult({isCorrect: errorResult.isCorrect, feedback: errorResult.feedback});
             setResults(prev => [...prev, errorResult]);
             setIsAnswered(true);
         } finally {
