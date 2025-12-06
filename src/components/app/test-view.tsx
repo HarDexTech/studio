@@ -171,14 +171,13 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }
 
         const intervalId = setInterval(() => {
-            // Pause timer if AI is busy
             if (!isLoading && !isGenerating) {
                 setTimeLeft(prev => (prev !== null ? prev - 1 : null));
             }
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, questions, isLoading, isGenerating, currentQuestionIndex]);
+    }, [timeLeft, isLoading, isGenerating, onTestFinished, settings.timerEnabled]);
 
 
     useEffect(() => {
@@ -311,7 +310,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             if (isMcqOrTf && event.key === 'Enter') {
                  event.preventDefault();
                  submitButtonRef.current?.click();
-            } else if (isText && event.key === 'Enter' && event.shiftKey) {
+            } else if (isText && event.key === 'Enter' && (event.metaKey || event.ctrlKey || event.shiftKey)) {
                  event.preventDefault();
                  submitButtonRef.current?.click();
             }
