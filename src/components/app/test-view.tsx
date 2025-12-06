@@ -140,12 +140,12 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         if (!settings.timerEnabled || timeLeft === null) return;
 
         if (timeLeft <= 0) {
-            const finalResults = [...results];
-            const answeredQuestions = new Set(results.map(r => r.question.question));
+            let finalResults = [...results];
+            const answeredQuestions = new Set(finalResults.map(r => r.question.question));
 
-            // Add the current question if it hasn't been answered
+            // Add the current question if it hasn't been answered yet
             if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
-                 finalResults.push({
+                finalResults.push({
                     question: currentQuestion,
                     userAnswer: '',
                     isCorrect: false,
@@ -155,7 +155,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             }
             
             // Add any remaining un-reached questions
-            questions.slice(currentQuestionIndex + 1).forEach(q => {
+            questions.forEach(q => {
                  if (!answeredQuestions.has(q.question)) {
                      finalResults.push({
                         question: q,
@@ -291,7 +291,6 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     // Keyboard shortcuts
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            // If typing in textarea, don't trigger shortcuts unless it's Shift+Enter
             if (event.target instanceof HTMLTextAreaElement && event.key === 'Enter' && !event.shiftKey) {
                 return;
             }
@@ -490,3 +489,5 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
+
+    
