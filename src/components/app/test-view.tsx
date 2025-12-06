@@ -60,6 +60,9 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const currentQuestion = questions[currentQuestionIndex];
     const progress = ((currentQuestionIndex) / totalQuestionsToGenerate) * 100;
     
+    const nextButtonRef = useRef<HTMLButtonElement>(null);
+    const submitButtonRef = useRef<HTMLButtonElement>(null);
+
     // Background question generation
     useEffect(() => {
         const generateRemainingQuestions = async () => {
@@ -152,8 +155,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             }
             
             // Add any remaining un-reached questions
-            questions.forEach(q => {
-                if (!answeredQuestions.has(q.question)) {
+            questions.slice(currentQuestionIndex + 1).forEach(q => {
+                 if (!answeredQuestions.has(q.question)) {
                      finalResults.push({
                         question: q,
                         userAnswer: '',
@@ -175,7 +178,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, questions, isLoading, isGenerating]);
+    }, [timeLeft, onTestFinished, settings.timerEnabled, results, currentQuestion, questions, isLoading, isGenerating, currentQuestionIndex]);
 
 
     useEffect(() => {
@@ -195,20 +198,18 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     }, [isLoading]);
 
     const handleAnswerSubmit = async () => {
-        setIsLoading(true);
-        setLoadingStep(0);
-        
-        let finalAnswer = userAnswer;
-        
-        if ((currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false') && userAnswer === '') {
-             toast({
+        if (!userAnswer && (currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false')) {
+            toast({
                 variant: 'destructive',
                 title: 'No Answer Selected',
                 description: 'Please select an option before submitting.',
             });
-            setIsLoading(false);
             return;
         }
+        if (isLoading || isAnswered) return;
+        
+        setIsLoading(true);
+        setLoadingStep(0);
         
         try {
              let validationResult: ValidateUserAnswerOutput;
@@ -230,13 +231,13 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     documentContent: documentInfo.text,
                     question: currentQuestion.question,
                     questionType: currentQuestion.type,
-                    userAnswer: finalAnswer,
+                    userAnswer: userAnswer,
                     questionSource: settings.questionSource,
                 });
              }
             
             setCurrentResult(validationResult);
-            setResults(prev => [...prev, { question: currentQuestion, userAnswer: finalAnswer, ...validationResult }]);
+            setResults(prev => [...prev, { question: currentQuestion, userAnswer: userAnswer, ...validationResult }]);
             setIsAnswered(true);
         } catch (error) {
             console.error(error);
@@ -251,7 +252,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             
             const errorResult = {
                 question: currentQuestion,
-                userAnswer: finalAnswer,
+                userAnswer: userAnswer,
                 isCorrect: false,
                 feedback: isServiceUnavailable ? "Couldn't validate the answer due to an AI service error. The model is overloaded." : "Couldn't validate the answer due to an unexpected error."
             };
@@ -286,6 +287,43 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             onTestFinished(results);
         }
     };
+    
+    // Keyboard shortcuts
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            // If typing in textarea, don't trigger shortcuts unless it's Shift+Enter
+            if (event.target instanceof HTMLTextAreaElement && event.key === 'Enter' && !event.shiftKey) {
+                return;
+            }
+
+            if (isAnswered) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    nextButtonRef.current?.click();
+                }
+                return;
+            }
+
+            if (isLoading) return;
+
+            const isMcqOrTf = currentQuestion.type === 'multiple choice' || currentQuestion.type === 'true or false';
+            const isText = currentQuestion.type === 'fill-in-the-blank' || currentQuestion.type === 'theory';
+
+            if (isMcqOrTf && event.key === 'Enter') {
+                 event.preventDefault();
+                 submitButtonRef.current?.click();
+            } else if (isText && event.key === 'Enter' && event.shiftKey) {
+                 event.preventDefault();
+                 submitButtonRef.current?.click();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isAnswered, isLoading, currentQuestion.type]);
+
 
     const handleQuit = () => {
         onTestFinished(results);
@@ -337,7 +375,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             default:
                 return (
                     <Textarea
-                        placeholder="Your answer here..."
+                        placeholder="Your answer here... (Shift+Enter to submit)"
                         value={userAnswer}
                         onChange={(e) => setUserAnswer(e.target.value)}
                         rows={5}
@@ -430,13 +468,13 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                               <Button onClick={handleSkip} variant="outline" className="w-full sm:w-auto" disabled={isLoading}>
                                 Skip
                               </Button>
-                              <Button onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
+                              <Button ref={submitButtonRef} onClick={handleAnswerSubmit} disabled={isLoading || !userAnswer} className="w-full sm:w-auto">
                                   {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                   {isLoading ? validationSteps[loadingStep] : 'Submit Answer'}
                               </Button>
                             </>
                         ) : (
-                            <Button onClick={handleNext} className="w-full sm:w-auto" disabled={isGenerating && !isNextQuestionReady}>
+                            <Button ref={nextButtonRef} onClick={handleNext} className="w-full sm:w-auto" disabled={isGenerating && !isNextQuestionReady}>
                                  {isGenerating && !isNextQuestionReady ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
