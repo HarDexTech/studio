@@ -97,9 +97,19 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
-                     const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+                    const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+                    const isRateLimitError = errorMessage.includes('429');
                     const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
-                    if (isServiceUnavailable) {
+
+                    if (isRateLimitError) {
+                        toast({
+                            variant: 'destructive',
+                            title: 'AI Rate Limit Reached',
+                            description: "You've exceeded the free tier quota. No more questions can be generated at this time.",
+                        });
+                        // Stop trying to generate more questions
+                        break;
+                    } else if (isServiceUnavailable) {
                         if (!generationErrorToastId.current) {
                            const { id } = toast({
                                 variant: 'destructive',
@@ -136,7 +146,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     }, [isLoading]); // Rerun when loading state changes
 
 
-     useEffect(() => {
+    useEffect(() => {
         if (!settings.timerEnabled || timeLeft === null) return;
 
         if (timeLeft <= 0) {
@@ -177,7 +187,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, isLoading, isGenerating, onTestFinished, settings.timerEnabled]);
+    }, [timeLeft, isLoading, isGenerating, settings.timerEnabled]);
 
 
     useEffect(() => {
@@ -310,7 +320,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             if (isMcqOrTf && event.key === 'Enter') {
                  event.preventDefault();
                  submitButtonRef.current?.click();
-            } else if (isText && event.key === 'Enter' && (event.metaKey || event.ctrlKey || event.shiftKey)) {
+            } else if (isText && event.key === 'Enter' && event.shiftKey) {
                  event.preventDefault();
                  submitButtonRef.current?.click();
             }
@@ -488,5 +498,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
+
+    
 
     

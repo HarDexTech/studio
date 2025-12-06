@@ -168,8 +168,12 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         } catch (error) {
             console.error(error);
             const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+            const isRateLimitError = errorMessage.includes('429');
             const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
-            if (isServiceUnavailable) {
+
+            if (isRateLimitError) {
+                handleError("You've exceeded the free tier quota for the AI. Please wait a moment and try again, or upgrade your plan.", "AI Rate Limit Reached");
+            } else if (isServiceUnavailable) {
                 handleError('The AI model is temporarily overloaded. Please wait a moment and try generating the test again.', 'AI Service Unavailable');
             } else {
                 handleError('An unexpected error occurred while generating the test.');
@@ -362,3 +366,5 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         </div>
     );
 }
+
+    
