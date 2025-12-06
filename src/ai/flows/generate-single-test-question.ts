@@ -22,25 +22,21 @@ const GenerateSingleTestQuestionInputSchema = z.object({
 export type GenerateSingleTestQuestionInput = z.infer<typeof GenerateSingleTestQuestionInputSchema>;
 
 const MultipleChoiceSchema = z.object({
-  type: z.enum(['multiple choice']).describe('The type of question, must be "multiple choice".'),
   question: z.string().describe('The multiple choice question text.'),
   choices: z.array(z.string()).min(4).max(4).describe('An array of exactly 4 possible answers.'),
   correctAnswer: z.string().describe('The correct answer from the choices.'),
 });
 
 const TrueFalseSchema = z.object({
-  type: z.enum(['true or false']).describe('The type of question, must be "true or false".'),
   question: z.string().describe('The true or false statement.'),
   correctAnswer: z.boolean().describe('Whether the statement is true or false.'),
 });
 
 const FillInTheBlankSchema = z.object({
-  type: z.enum(['fill-in-the-blank']).describe('The type of question, must be "fill-in-the-blank".'),
   question: z.string().describe('The sentence with a blank, represented as "____".'),
 });
 
 const TheorySchema = z.object({
-  type: z.enum(['theory']).describe('The type of question, must be "theory".'),
   question: z.string().describe('The open-ended theory question.'),
 });
 
@@ -62,7 +58,15 @@ const GenerateSingleTestQuestionOutputSchema = z.union([
 export type GenerateSingleTestQuestionOutput = z.infer<typeof GenerateSingleTestQuestionOutputSchema>;
 
 export async function generateSingleTestQuestion(input: GenerateSingleTestQuestionInput): Promise<GenerateSingleTestQuestionOutput> {
-  return generateSingleTestQuestionFlow(input);
+  const result = await generateSingleTestQuestionFlow(input);
+  // Manually add the type back in for the non-"all" cases.
+  if (input.questionType !== 'all') {
+    return {
+        type: input.questionType,
+        ...result,
+    }
+  }
+  return result;
 }
 
 const prompt = ai.definePrompt({
@@ -74,8 +78,9 @@ const prompt = ai.definePrompt({
 Your main instruction is to generate a single question of the type specified in 'questionType'.
 {{#if isAllTypes}}
 The 'questionType' is 'all', so you must randomly choose one type from the following list for the question you will generate: "multiple choice", "fill-in-the-blank", "theory", or "true or false".
+You MUST set the 'type' field in your response to the chosen question type.
 {{else}}
-You MUST generate a '{{questionType}}' question.
+You MUST generate a '{{questionType}}' question. You should NOT include a 'type' field in your response.
 {{/if}}
 
 The question must have a genuine '{{difficulty}}' difficulty level.
@@ -98,10 +103,10 @@ Existing Questions:
 {{/each}}
 
 **CRITICAL INSTRUCTIONS FOR RESPONSE FORMAT:**
-- For **'multiple choice'**: You must provide the question text, an array of 4 choices, and the correct answer. The 'type' field MUST be 'multiple choice'. The correct answer MUST be one of the choices.
-- For **'true or false'**: You must provide the question statement and the boolean correct answer. The 'type' field MUST be 'true or false'.
-- For **'fill-in-the-blank'**: You must provide the question sentence containing a blank, like "____". The 'type' field MUST be 'fill-in-the-blank'.
-- For **'theory'**: You must provide an open-ended question. The 'type' field MUST be 'theory'.
+- For **'multiple choice'**: You must provide the question text, an array of 4 choices, and the correct answer.
+- For **'true or false'**: You must provide the question statement and the boolean correct answer.
+- For **'fill-in-the-blank'**: You must provide the question sentence containing a blank, like "____".
+- For **'theory'**: You must provide an open-ended question.
 
 Document Content:
 \`\`\`
