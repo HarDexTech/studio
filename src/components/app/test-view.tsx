@@ -38,6 +38,16 @@ const validationSteps = [
     'Finalizing feedback...',
 ];
 
+// Fisher-Yates shuffle algorithm
+const shuffleArray = <T>(array: T[]): T[] => {
+    const newArray = [...array];
+    for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+    }
+    return newArray;
+};
+
 
 export function TestView({ initialQuestions, documentInfo, settings, onTestFinished }: TestViewProps) {
     const { toast, dismiss } = useToast();
@@ -52,7 +62,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
-    const [questions, setQuestions] = useState<Question[]>(initialQuestions);
+    const [questions, setQuestions] = useState<Question[]>(() => shuffleArray(initialQuestions));
     const backgroundGenerationStarted = useRef(false);
     const generationErrorToastId = useRef<string | null>(null);
 
@@ -93,6 +103,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         generationErrorToastId.current = null;
                     }
                     currentGeneratedQuestions.push(result);
+                    // Do not shuffle here to avoid re-ordering answered questions
                     setQuestions([...currentGeneratedQuestions]);
                     
                 } catch (error) {
@@ -187,7 +198,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, isLoading, isGenerating, settings.timerEnabled]);
+    }, [timeLeft, isLoading, isGenerating, settings.timerEnabled, onTestFinished, questions, results, currentQuestion]);
 
 
     useEffect(() => {
@@ -320,7 +331,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             if (isMcqOrTf && event.key === 'Enter') {
                  event.preventDefault();
                  submitButtonRef.current?.click();
-            } else if (isText && event.key === 'Enter' && event.shiftKey) {
+            } else if (isText && event.key === 'Enter' && (event.metaKey || event.ctrlKey || event.shiftKey)) {
                  event.preventDefault();
                  submitButtonRef.current?.click();
             }
@@ -383,7 +394,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             default:
                 return (
                     <Textarea
-                        placeholder="Your answer here... (Shift+Enter to submit)"
+                        placeholder="Your answer here... (Shift+Enter or Ctrl+Enter to submit)"
                         value={userAnswer}
                         onChange={(e) => setUserAnswer(e.target.value)}
                         rows={5}
@@ -498,7 +509,3 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
-
-    
-
-    
