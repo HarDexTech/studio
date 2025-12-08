@@ -29,7 +29,7 @@ const parsingSteps = [
 
 const INITIAL_BATCH_SIZE = 5;
 const BATCHING_THRESHOLD = 10;
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE = 30 * 1024 * 1024; // 30MB
 
 export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocument }: UploadViewProps) {
     const { toast } = useToast();
@@ -70,7 +70,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         if (!selectedFile) return;
         
         if (selectedFile.size > MAX_FILE_SIZE) {
-            handleError(`File size exceeds the 10MB limit. Please upload a smaller document.`, "File Too Large");
+            handleError(`File size exceeds the 30MB limit. Please upload a smaller document.`, "File Too Large");
             if (fileInputRef.current) {
                 fileInputRef.current.value = "";
             }
@@ -365,7 +365,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                                 <>
                                     <p className="font-semibold text-foreground">Drag & drop your file here</p>
                                     <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported (Max 10MB)</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported (Max 30MB)</p>
                                 </>
                             )}
                         </div>
