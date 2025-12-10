@@ -153,8 +153,9 @@ const getSnapshot = () => {
     return memoryState;
 };
 
+const initialServerState = { toasts: [] };
 const getServerSnapshot = () => {
-    return { toasts: [] };
+    return initialServerState;
 }
 
 type Toast = Omit<ToasterToast, "id">
