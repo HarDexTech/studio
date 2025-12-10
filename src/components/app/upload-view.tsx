@@ -111,10 +111,13 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
             } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
                 const result = await mammoth.extractRawText({ arrayBuffer: arrayBufferResult });
                 text = result.value;
+            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+                const result = await mammoth.extractRawText({ arrayBuffer: arrayBufferResult });
+                text = result.value;
             } else if (selectedFile.type === 'text/plain' || selectedFile.type.startsWith('text/')) {
                 text = new TextDecoder().decode(arrayBufferResult);
             } else {
-                 handleError("Unsupported file type. Please use PDF, DOCX, or a plain text file.");
+                 handleError("Unsupported file type. Please use PDF, DOCX, PPTX, or a plain text file.");
                  return;
             }
             
@@ -350,7 +353,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                             ref={fileInputRef}
                             className="hidden"
                             onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                            accept=".pdf,.docx,.txt"
+                            accept=".pdf,.docx,.pptx,.txt"
                         />
                         <div className="flex flex-col items-center gap-2 text-muted-foreground">
                              <UploadCloud className="h-10 w-10 text-primary" />
@@ -365,7 +368,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                                 <>
                                     <p className="font-semibold text-foreground">Drag & drop your file here</p>
                                     <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported (Max 30MB)</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, PPTX, TXT supported (Max 30MB)</p>
                                 </>
                             )}
                         </div>
