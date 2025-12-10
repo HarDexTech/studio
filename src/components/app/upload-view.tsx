@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import * as pdfjs from 'pdfjs-dist';
 import mammoth from 'mammoth';
+import JSZip from 'jszip';
 import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -108,9 +109,41 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                     const content = await page.getTextContent();
                     text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
                 }
-            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || selectedFile.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
                 const result = await mammoth.extractRawText({ arrayBuffer: arrayBufferResult });
                 text = result.value;
+            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+                const zip = await JSZip.loadAsync(arrayBufferResult);
+                const slideTexts: string[] = [];
+                const slidePromises: Promise<void>[] = [];
+
+                zip.folder('ppt/slides')?.forEach((relativePath, file) => {
+                    if (relativePath.endsWith('.xml')) {
+                        const promise = file.async('string').then(xmlContent => {
+                            const parser = new DOMParser();
+                            const xmlDoc = parser.parseFromString(xmlContent, 'application/xml');
+                            const textNodes = xmlDoc.getElementsByTagName('a:t');
+                            let slideText = '';
+                            for (let i = 0; i < textNodes.length; i++) {
+                                slideText += textNodes[i].textContent + ' ';
+                            }
+                            // Extract slide number to maintain order if possible
+                            const slideNumMatch = relativePath.match(/slide(\d+)\.xml/);
+                            const slideNum = slideNumMatch ? parseInt(slideNumMatch[1], 10) : 999;
+                            slideTexts.push({ text: slideText.trim(), num: slideNum } as any);
+                        });
+                        slidePromises.push(promise);
+                    }
+                });
+
+                await Promise.all(slidePromises);
+                
+                // Sort slides by their number and join the text
+                text = (slideTexts as any[])
+                    .sort((a, b) => a.num - b.num)
+                    .map(s => s.text)
+                    .join('\n\n');
+
             } else if (selectedFile.type === 'text/plain' || selectedFile.type.startsWith('text/')) {
                 text = new TextDecoder().decode(arrayBufferResult);
             } else {
@@ -118,9 +151,15 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                  return;
             }
             
+            if (!text.trim()) {
+                handleError("Could not extract any text from the document. It might be empty or scanned as an image.", "No Text Found");
+                return;
+            }
+            
             onDocumentUploaded(text, dataUriResult, selectedFile);
 
         } catch (error) {
+            console.error("Parsing error:", error);
             handleError('Failed to parse the document.');
         } finally {
             setIsParsing(false);
@@ -375,5 +414,3 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         </div>
     );
 }
-
-    
