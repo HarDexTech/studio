@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson } from 'lucide-react';
+import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson, FileType } from 'lucide-react';
 import type { TestSettings, Question } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -108,13 +108,13 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                     const content = await page.getTextContent();
                     text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
                 }
-            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+            } else if (selectedFile.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || selectedFile.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
                 const result = await mammoth.extractRawText({ arrayBuffer: arrayBufferResult });
                 text = result.value;
             } else if (selectedFile.type === 'text/plain' || selectedFile.type.startsWith('text/')) {
                 text = new TextDecoder().decode(arrayBufferResult);
             } else {
-                 handleError("Unsupported file type. Please use PDF, DOCX, or a plain text file.");
+                 handleError("Unsupported file type. Please use PDF, DOCX, PPTX, or a plain text file.");
                  return;
             }
             
@@ -247,7 +247,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                                     <SelectItem value="fill-in-the-blank"><div className="flex items-center gap-2"><Baseline className="w-4 h-4" /> Fill-in-the-Blank</div></SelectItem>
                                     <SelectItem value="theory"><div className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Open-Ended</div></SelectItem>
                                     <SelectItem value="true or false"><div className="flex items-center gap-2"><CheckSquare className="w-4 h-4" /> True or False</div></SelectItem>
-                                    <SelectItem value="all"><div className="flex items-center gap-2"><ListChecks className="w-4 h-4" /> All Types</div></SelectItem>
+                                    <SelectItem value="all"><div className="flex items-center gap-2"><FileType className="w-4 h-4" /> All Types</div></SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -350,7 +350,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                             ref={fileInputRef}
                             className="hidden"
                             onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
-                            accept=".pdf,.docx,.txt"
+                            accept=".pdf,.docx,.pptx,.txt"
                         />
                         <div className="flex flex-col items-center gap-2 text-muted-foreground">
                              <UploadCloud className="h-10 w-10 text-primary" />
@@ -365,7 +365,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                                 <>
                                     <p className="font-semibold text-foreground">Drag & drop your file here</p>
                                     <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF, DOCX, TXT supported (Max 10MB)</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, PPTX, TXT supported (Max 10MB)</p>
                                 </>
                             )}
                         </div>
