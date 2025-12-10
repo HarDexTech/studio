@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { validateUserAnswer, type ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
+import { explainQuestion, type ExplainQuestionOutput } from '@/ai/flows/explain-question';
 import type { TestResult, TestSettings, Question, MultipleChoiceQuestion, TrueFalseQuestion } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +12,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +32,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut, Sparkles, HelpCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
@@ -48,6 +58,89 @@ const shuffleArray = <T>(array: T[]): T[] => {
     return newArray;
 };
 
+function AskAiDialog({ open, onOpenChange, documentText, question, onTimerPause, onTimerResume }: { open: boolean, onOpenChange: (open: boolean) => void, documentText: string, question: Question, onTimerPause: () => void, onTimerResume: () => void }) {
+    const [isLoading, setIsLoading] = useState(false);
+    const [explanation, setExplanation] = useState<string | null>(null);
+    const { toast } = useToast();
+
+    useEffect(() => {
+        if (open) {
+            onTimerPause();
+            handleAskAi();
+        } else {
+            onTimerResume();
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]);
+
+    const handleAskAi = async () => {
+        setIsLoading(true);
+        setExplanation(null);
+        try {
+            const correctAnswer = 'correctAnswer' in question ? String(question.correctAnswer) : 'N/A for this question type';
+
+            const result = await explainQuestion({
+                documentContent: documentText,
+                question: question.question,
+                correctAnswer: correctAnswer,
+            });
+            setExplanation(result.explanation);
+        } catch (error) {
+            console.error('Ask AI Error:', error);
+            const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
+             toast({
+                variant: 'destructive',
+                title: 'Error Getting Explanation',
+                description: errorMessage,
+            });
+            onOpenChange(false); // Close dialog on error
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <Sparkles className="h-5 w-5 text-primary" />
+                        AI Explanation
+                    </DialogTitle>
+                    <DialogDescription>
+                        Here's a detailed breakdown of the question and answer.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    {isLoading && (
+                        <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                            <span>Asking AI for help...</span>
+                        </div>
+                    )}
+                    {explanation && (
+                         <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-4">
+                            <div>
+                                <h4 className="font-semibold">Question:</h4>
+                                <p className="text-sm">{question.question}</p>
+                            </div>
+                            <div>
+                                <h4 className="font-semibold">Explanation:</h4>
+                                <p className="text-sm whitespace-pre-wrap">{explanation}</p>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild>
+                        <Button type="button">Close</Button>
+                    </DialogClose>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 
 export function TestView({ initialQuestions, documentInfo, settings, onTestFinished }: TestViewProps) {
     const { toast, dismiss } = useToast();
@@ -60,6 +153,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const [loadingStep, setLoadingStep] = useState(0);
     const [isAnswered, setIsAnswered] = useState(false);
     
+    const [isTimerPaused, setIsTimerPaused] = useState(false);
+    const [isAskAiDialogOpen, setIsAskAiDialogOpen] = useState(false);
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
     const [questions, setQuestions] = useState<Question[]>(() => shuffleArray(initialQuestions));
@@ -192,13 +287,13 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }
 
         const intervalId = setInterval(() => {
-            if (!isLoading && !isGenerating) {
+            if (!isLoading && !isGenerating && !isTimerPaused) {
                 setTimeLeft(prev => (prev !== null ? prev - 1 : null));
             }
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, isLoading, isGenerating, settings.timerEnabled, onTestFinished, questions, results, currentQuestion]);
+    }, [timeLeft, isLoading, isGenerating, settings.timerEnabled, onTestFinished, questions, results, currentQuestion, isTimerPaused]);
 
 
     useEffect(() => {
@@ -411,6 +506,17 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
     return (
         <div className="w-full max-w-3xl mx-auto flex-grow flex flex-col justify-center space-y-4">
+            {currentQuestion && (
+                 <AskAiDialog 
+                    open={isAskAiDialogOpen}
+                    onOpenChange={setIsAskAiDialogOpen}
+                    documentText={documentInfo.text}
+                    question={currentQuestion}
+                    onTimerPause={() => setIsTimerPaused(true)}
+                    onTimerResume={() => setIsTimerPaused(false)}
+                 />
+            )}
+
             <div className="flex justify-between items-center gap-4">
                  <div className="flex-1">
                     <Progress value={progress} className="w-full h-4" />
@@ -418,7 +524,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                  <div className="flex items-center gap-4">
                     {timeLeft !== null && (
                         <div className="flex items-center gap-2 text-lg font-semibold text-primary shrink-0">
-                            {isLoading || isGenerating ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
+                            {isLoading || isGenerating || isTimerPaused ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
                             <span>{formatTime(timeLeft)}</span>
                         </div>
                     )}
@@ -448,12 +554,22 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                             ) : (
                                 <XCircle className="h-4 w-4 text-destructive" />
                             )}
-                            <AlertTitle className={currentResult.isCorrect ? 'text-green-400' : 'text-destructive'}>
-                                {currentResult.isCorrect ? 'Correct!' : 'Incorrect'}
-                            </AlertTitle>
-                            <AlertDescription>
-                                {currentResult.feedback}
-                            </AlertDescription>
+                            <div className="flex justify-between items-start">
+                                <div>
+                                    <AlertTitle className={currentResult.isCorrect ? 'text-green-400' : 'text-destructive'}>
+                                        {currentResult.isCorrect ? 'Correct!' : 'Incorrect'}
+                                    </AlertTitle>
+                                    <AlertDescription>
+                                        {currentResult.feedback}
+                                    </AlertDescription>
+                                </div>
+                                {!currentResult.isCorrect && (
+                                     <Button variant="ghost" size="sm" onClick={() => setIsAskAiDialogOpen(true)}>
+                                        <HelpCircle className="mr-2 h-4 w-4" />
+                                        Ask AI
+                                    </Button>
+                                )}
+                            </div>
                         </Alert>
                     )}
                 </CardContent>

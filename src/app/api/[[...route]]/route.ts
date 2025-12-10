@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 export const config = {
   api: {
     bodyParser: {
-      sizeLimit: '30mb',
+      sizeLimit: '10mb',
     },
   },
 };
