@@ -2,6 +2,7 @@
 
 // Inspired by react-hot-toast library
 import * as React from "react"
+import { useSyncExternalStore } from "react"
 
 import type {
   ToastActionElement,
@@ -148,7 +149,13 @@ const subscribe = (callback: (state: State) => void) => {
     }
 }
 
-const getSnapshot = () => memoryState;
+const getSnapshot = () => {
+    return memoryState;
+};
+
+const getServerSnapshot = () => {
+    return { toasts: [] };
+}
 
 type Toast = Omit<ToasterToast, "id">
 
@@ -182,10 +189,10 @@ function toast({ ...props }: Toast) {
 }
 
 function useToast() {
-  const state = React.useSyncExternalStore(
+  const state = useSyncExternalStore(
     subscribe,
     getSnapshot,
-    getSnapshot
+    getServerSnapshot
   );
 
   return {
