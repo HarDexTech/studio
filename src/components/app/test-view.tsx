@@ -154,7 +154,6 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const [isAnswered, setIsAnswered] = useState(false);
     
     const [isTimerPaused, setIsTimerPaused] = useState(false);
-    const [isAskAiDialogOpen, setIsAskAiDialogOpen] = useState(false);
     const [timeLeft, setTimeLeft] = useState<number | null>(settings.timerEnabled && settings.timerDuration ? settings.timerDuration * 60 : null);
     
     const [questions, setQuestions] = useState<Question[]>(() => shuffleArray(initialQuestions));
@@ -253,47 +252,51 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
 
     useEffect(() => {
-        if (!settings.timerEnabled || timeLeft === null) return;
-
-        if (timeLeft <= 0) {
-            let finalResults = [...results];
-            const answeredQuestions = new Set(finalResults.map(r => r.question.question));
-
-            // Add the current question if it hasn't been answered yet
-            if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
-                finalResults.push({
-                    question: currentQuestion,
-                    userAnswer: '',
-                    isCorrect: false,
-                    feedback: "Time ran out and this question was skipped.",
-                });
-                answeredQuestions.add(currentQuestion.question);
-            }
-            
-            // Add any remaining un-reached questions
-            questions.forEach(q => {
-                 if (!answeredQuestions.has(q.question)) {
-                     finalResults.push({
-                        question: q,
-                        userAnswer: '',
-                        isCorrect: false,
-                        feedback: "Time ran out before reaching this question.",
-                    });
-                }
-            });
-            
-            onTestFinished(finalResults);
-            return;
-        }
+        if (!settings.timerEnabled) return;
 
         const intervalId = setInterval(() => {
             if (!isLoading && !isGenerating && !isTimerPaused) {
-                setTimeLeft(prev => (prev !== null ? prev - 1 : null));
+                setTimeLeft(prev => {
+                    if (prev !== null && prev > 0) {
+                        return prev - 1;
+                    }
+                    
+                    if (prev === 1) { // When timer hits 0
+                         let finalResults = [...results];
+                        const answeredQuestions = new Set(finalResults.map(r => r.question.question));
+
+                        // Add the current question if it hasn't been answered yet
+                        if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
+                            finalResults.push({
+                                question: currentQuestion,
+                                userAnswer: '',
+                                isCorrect: false,
+                                feedback: "Time ran out and this question was skipped.",
+                            });
+                            answeredQuestions.add(currentQuestion.question);
+                        }
+                        
+                        // Add any remaining un-reached questions
+                        questions.forEach(q => {
+                             if (!answeredQuestions.has(q.question)) {
+                                 finalResults.push({
+                                    question: q,
+                                    userAnswer: '',
+                                    isCorrect: false,
+                                    feedback: "Time ran out before reaching this question.",
+                                });
+                            }
+                        });
+                        
+                        onTestFinished(finalResults);
+                    }
+                    return 0;
+                });
             }
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [timeLeft, isLoading, isGenerating, settings.timerEnabled, onTestFinished, questions, results, currentQuestion, isTimerPaused]);
+    }, [settings.timerEnabled, isLoading, isGenerating, isTimerPaused, onTestFinished, questions, results, currentQuestion]);
 
 
     useEffect(() => {
