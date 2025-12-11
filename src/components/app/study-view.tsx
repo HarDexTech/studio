@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import * as pdfjs from 'pdfjs-dist';
 import { answerDocumentQuestion, type AnswerDocumentQuestionOutput } from '@/ai/flows/answer-document-question';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +10,7 @@ import { Loader2, Sparkles, MessageCircleQuestion, FileText, Pencil, PlusCircle 
 import { useToast } from '@/hooks/use-toast';
 
 type StudyViewProps = {
-    document: File;
+    document: { name: string, type: string };
     documentText: string;
     onStartTest: () => void;
     onStartNew: () => void;
@@ -87,99 +86,13 @@ function QnaSection({ documentText }: { documentText: string }) {
     );
 }
 
-function DocumentPreview({ file, textContent }: { file: File, textContent: string }) {
-    const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const renderTask = useRef<pdfjs.RenderTask | null>(null);
-
-    useEffect(() => {
-        let isCancelled = false;
-
-        const renderPdf = async () => {
-            if (file.type !== 'application/pdf' || !canvasRef.current) return;
-
-            const reader = new FileReader();
-            reader.readAsArrayBuffer(file);
-            reader.onload = async (e) => {
-                if (isCancelled) return;
-                const arrayBuffer = e.target?.result as ArrayBuffer;
-                if (arrayBuffer && canvasRef.current) {
-                    try {
-                        pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
-                        const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
-                        if (isCancelled) return;
-                        
-                        const page = await pdf.getPage(1);
-                        const viewport = page.getViewport({ scale: 1 });
-                        const canvas = canvasRef.current;
-                        const context = canvas.getContext('2d');
-
-                        if (context) {
-                            canvas.height = viewport.height;
-                            canvas.width = viewport.width;
-                            
-                            const task = page.render({ canvasContext: context, viewport: viewport });
-                            renderTask.current = task;
-                            
-                            await task.promise;
-
-                            if (!isCancelled) {
-                                setPdfPreviewUrl(canvas.toDataURL());
-                            }
-                            renderTask.current = null;
-                        }
-                    } catch (error: any) {
-                        if (error.name !== 'RenderingCancelledException') {
-                            console.error("Failed to render PDF preview:", error);
-                        }
-                    }
-                }
-            };
-        };
-
-        renderPdf();
-
-        return () => {
-            isCancelled = true;
-            if (renderTask.current) {
-                renderTask.current.cancel();
-                renderTask.current = null;
-            }
-        };
-    }, [file]);
-
+function DocumentPreview({ file, textContent }: { file: { name: string, type: string }, textContent: string }) {
     return (
-        <div className="grid md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-                <h3 className="text-lg font-semibold flex items-center gap-2">
-                    <FileText className="h-5 w-5" />
-                    Document Preview
-                </h3>
-                <Card className="overflow-hidden">
-                    <CardContent className="p-4">
-                        {file.type === 'application/pdf' ? (
-                            pdfPreviewUrl ? (
-                                <img src={pdfPreviewUrl} alt="PDF Preview" className="rounded-md shadow-md w-full" />
-                            ) : (
-                                <div className="w-full aspect-[8.5/11] bg-muted rounded-md flex items-center justify-center">
-                                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                                </div>
-                            )
-                        ) : (
-                            <div className="bg-muted p-4 rounded-md text-sm text-muted-foreground">
-                                Preview is only available for PDF files.
-                            </div>
-                        )}
-                         <canvas ref={canvasRef} className="hidden"></canvas>
-                    </CardContent>
-                </Card>
-            </div>
-            <div className="space-y-4">
-                <h3 className="text-lg font-semibold">Extracted Text</h3>
-                <ScrollArea className="h-96 w-full rounded-md border p-4">
-                    <p className="text-sm whitespace-pre-wrap">{textContent}</p>
-                </ScrollArea>
-            </div>
+        <div className="space-y-4">
+            <h3 className="text-lg font-semibold">Extracted Text</h3>
+            <ScrollArea className="h-96 w-full rounded-md border p-4">
+                <p className="text-sm whitespace-pre-wrap">{textContent}</p>
+            </ScrollArea>
         </div>
     );
 }
@@ -191,7 +104,10 @@ export function StudyView({ document, documentText, onStartTest, onStartNew }: S
                 <CardHeader>
                     <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
                         <div>
-                            <CardTitle className="text-3xl font-bold font-headline">Study Your Document</CardTitle>
+                            <CardTitle className="text-3xl font-bold font-headline flex items-center gap-2">
+                                <FileText className="h-7 w-7" />
+                                {document.name}
+                            </CardTitle>
                             <CardDescription>Review the content and ask the AI questions before you start the test.</CardDescription>
                         </div>
                         <div className="flex gap-2">

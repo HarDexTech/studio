@@ -12,14 +12,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson, FileType } from 'lucide-react';
-import type { TestSettings, Question } from '@/lib/types';
+import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson, FileType, History } from 'lucide-react';
+import type { TestSettings, Question, CachedDocument } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { getRecentDocuments, addRecentDocument } from '@/lib/storage';
 
 type UploadViewProps = {
-    onDocumentUploaded: (documentText: string, documentDataUri: string, file: File) => void;
+    onDocumentUploaded: (documentText: string, file: { name: string, type: string, size: number }) => void;
     onTestGenerated: (questions: Question[], settings: TestSettings) => void;
-    existingDocument?: { text: string; dataUri: string; file: File } | null;
+    existingDocument?: { text: string; file: { name: string, type: string, size: number } } | null;
 };
 
 const parsingSteps = [
@@ -32,9 +33,57 @@ const INITIAL_BATCH_SIZE = 5;
 const BATCHING_THRESHOLD = 10;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
+function RecentDocuments({ onSelect }: { onSelect: (doc: CachedDocument) => void }) {
+    const [recentDocs, setRecentDocs] = useState<CachedDocument[]>([]);
+
+    useEffect(() => {
+        setRecentDocs(getRecentDocuments());
+    }, []);
+
+    if (recentDocs.length === 0) {
+        return null;
+    }
+    
+    const formatBytes = (bytes: number, decimals = 2) => {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+    }
+
+    return (
+        <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-3 flex items-center gap-2"><History className="w-5 h-5"/> Recent Documents</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {recentDocs.map((doc) => (
+                    <Card key={doc.id} className="hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => onSelect(doc)}>
+                        <CardContent className="p-4 flex items-center gap-4">
+                            <FileText className="w-8 h-8 text-primary flex-shrink-0" />
+                            <div className="flex-grow overflow-hidden">
+                                <p className="font-semibold truncate">{doc.name}</p>
+                                <p className="text-sm text-muted-foreground">{formatBytes(doc.size)}</p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+             <div className="relative my-6">
+                <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-background px-2 text-muted-foreground">Or upload a new file</span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocument }: UploadViewProps) {
     const { toast } = useToast();
-    const [file, setFile] = useState<File | null>(existingDocument?.file || null);
+    const [file, setFile] = useState<File | null>(existingDocument?.file ? new File([], existingDocument.file.name) : null);
     
     const [settings, setSettings] = useState<TestSettings>({
         questionType: 'multiple choice',
@@ -82,23 +131,14 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         setIsParsing(true);
         setLoadingMessage(parsingSteps[0]);
 
-        const dataUriReader = new FileReader();
-        dataUriReader.readAsDataURL(selectedFile);
-        
         const arrayBufferReader = new FileReader();
         arrayBufferReader.readAsArrayBuffer(selectedFile);
 
         try {
-            const [dataUriResult, arrayBufferResult] = await Promise.all([
-                new Promise<string>((resolve, reject) => {
-                    dataUriReader.onload = (e) => resolve(e.target?.result as string);
-                    dataUriReader.onerror = reject;
-                }),
-                new Promise<ArrayBuffer>((resolve, reject) => {
-                    arrayBufferReader.onload = (e) => resolve(e.target?.result as ArrayBuffer);
-                    arrayBufferReader.onerror = reject;
-                }),
-            ]);
+             const arrayBufferResult = await new Promise<ArrayBuffer>((resolve, reject) => {
+                arrayBufferReader.onload = (e) => resolve(e.target?.result as ArrayBuffer);
+                arrayBufferReader.onerror = reject;
+            });
 
             let text = '';
              if (selectedFile.type === 'application/pdf') {
@@ -155,8 +195,16 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                 handleError("Could not extract any text from the document. It might be empty or scanned as an image.", "No Text Found");
                 return;
             }
-            
-            onDocumentUploaded(text, dataUriResult, selectedFile);
+
+            const fileInfo = { name: selectedFile.name, type: selectedFile.type, size: selectedFile.size };
+            addRecentDocument({
+                ...fileInfo,
+                id: `${selectedFile.name}-${selectedFile.lastModified}`,
+                lastModified: selectedFile.lastModified,
+                text: text
+            });
+
+            onDocumentUploaded(text, fileInfo);
 
         } catch (error) {
             console.error("Parsing error:", error);
@@ -164,6 +212,10 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         } finally {
             setIsParsing(false);
         }
+    };
+
+    const handleSelectRecent = (doc: CachedDocument) => {
+        onDocumentUploaded(doc.text, { name: doc.name, type: doc.type, size: doc.size });
     };
     
     const handleError = (message: string, title: string = 'Error') => {
@@ -205,7 +257,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                     existingQuestions: generatedQuestions.map(q => q.question),
                 });
 
-                generatedQuestions.push(result);
+                generatedQuestions.push(result as Question);
             }
             
             if (generatedQuestions.length > 0) {
@@ -373,6 +425,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                     <CardDescription className="text-center">Upload your study material to get started.</CardDescription>
                 </CardHeader>
                 <CardContent>
+                    <RecentDocuments onSelect={handleSelectRecent} />
                     <div
                         className={cn(
                             "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors",
@@ -414,5 +467,3 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         </div>
     );
 }
-
-    

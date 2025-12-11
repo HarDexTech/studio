@@ -42,3 +42,12 @@ export interface TestResult {
   isCorrect: boolean;
   feedback: string;
 }
+
+export interface CachedDocument {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  lastModified: number;
+  text: string;
+}

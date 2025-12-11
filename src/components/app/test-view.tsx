@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { generateSingleTestQuestion } from '@/ai/flows/generate-single-test-question';
 import { validateUserAnswer, type ValidateUserAnswerOutput } from '@/ai/flows/validate-user-answer';
-import { explainQuestion, type ExplainQuestionOutput } from '@/ai/flows/explain-question';
+import { explainQuestion } from '@/ai/flows/explain-question';
 import type { TestResult, TestSettings, Question, MultipleChoiceQuestion, TrueFalseQuestion } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,7 +37,7 @@ import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
     initialQuestions: Question[];
-    documentInfo: { text: string; dataUri: string; };
+    documentInfo: { text: string };
     settings: TestSettings;
     onTestFinished: (results: TestResult[]) => void;
 };
@@ -159,6 +159,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const [questions, setQuestions] = useState<Question[]>(() => shuffleArray(initialQuestions));
     const backgroundGenerationStarted = useRef(false);
     const generationErrorToastId = useRef<string | null>(null);
+    const [isAskAiDialogOpen, setIsAskAiDialogOpen] = useState(false);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
@@ -166,7 +167,15 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const nextButtonRef = useRef<HTMLButtonElement>(null);
     const submitButtonRef = useRef<HTMLButtonElement>(null);
+    const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+    const finishTest = useCallback((finalResults: TestResult[]) => {
+        if (timerIntervalRef.current) {
+            clearInterval(timerIntervalRef.current);
+        }
+        onTestFinished(finalResults);
+    }, [onTestFinished]);
+    
     // Background question generation
     useEffect(() => {
         const generateRemainingQuestions = async () => {
@@ -196,7 +205,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                         dismiss(generationErrorToastId.current);
                         generationErrorToastId.current = null;
                     }
-                    currentGeneratedQuestions.push(result);
+                    currentGeneratedQuestions.push(result as Question);
                     // Do not shuffle here to avoid re-ordering answered questions
                     setQuestions([...currentGeneratedQuestions]);
                     
@@ -252,51 +261,53 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
 
     useEffect(() => {
-        if (!settings.timerEnabled) return;
-
-        const intervalId = setInterval(() => {
+        if (!settings.timerEnabled || timerIntervalRef.current) return;
+    
+        timerIntervalRef.current = setInterval(() => {
             if (!isLoading && !isGenerating && !isTimerPaused) {
                 setTimeLeft(prev => {
-                    if (prev !== null && prev > 0) {
+                    if (prev === null) return null;
+                    if (prev > 1) {
                         return prev - 1;
                     }
-                    
-                    if (prev === 1) { // When timer hits 0
-                         let finalResults = [...results];
-                        const answeredQuestions = new Set(finalResults.map(r => r.question.question));
-
-                        // Add the current question if it hasn't been answered yet
-                        if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
+    
+                    // Timer is about to hit 0
+                    let finalResults = [...results];
+                    const answeredQuestions = new Set(finalResults.map(r => r.question.question));
+    
+                    if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
+                        finalResults.push({
+                            question: currentQuestion,
+                            userAnswer: '',
+                            isCorrect: false,
+                            feedback: "Time ran out and this question was skipped.",
+                        });
+                        answeredQuestions.add(currentQuestion.question);
+                    }
+    
+                    questions.forEach(q => {
+                        if (!answeredQuestions.has(q.question)) {
                             finalResults.push({
-                                question: currentQuestion,
+                                question: q,
                                 userAnswer: '',
                                 isCorrect: false,
-                                feedback: "Time ran out and this question was skipped.",
+                                feedback: "Time ran out before reaching this question.",
                             });
-                            answeredQuestions.add(currentQuestion.question);
                         }
-                        
-                        // Add any remaining un-reached questions
-                        questions.forEach(q => {
-                             if (!answeredQuestions.has(q.question)) {
-                                 finalResults.push({
-                                    question: q,
-                                    userAnswer: '',
-                                    isCorrect: false,
-                                    feedback: "Time ran out before reaching this question.",
-                                });
-                            }
-                        });
-                        
-                        onTestFinished(finalResults);
-                    }
+                    });
+                    
+                    finishTest(finalResults);
                     return 0;
                 });
             }
         }, 1000);
-
-        return () => clearInterval(intervalId);
-    }, [settings.timerEnabled, isLoading, isGenerating, isTimerPaused, onTestFinished, questions, results, currentQuestion]);
+    
+        return () => {
+            if (timerIntervalRef.current) {
+                clearInterval(timerIntervalRef.current);
+            }
+        };
+    }, [settings.timerEnabled, isLoading, isGenerating, isTimerPaused, questions, results, currentQuestion, finishTest]);
 
 
     useEffect(() => {
@@ -394,7 +405,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         if (currentQuestionIndex < totalQuestionsToGenerate - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
-            onTestFinished([...results, skippedResult]);
+            finishTest([...results, skippedResult]);
         }
     };
 
@@ -402,7 +413,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         if (currentQuestionIndex < totalQuestionsToGenerate - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
-            onTestFinished(results);
+            finishTest(results);
         }
     };
     
@@ -443,7 +454,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
 
     const handleQuit = () => {
-        onTestFinished(results);
+        finishTest(results);
     };
 
     const formatTime = (seconds: number) => {

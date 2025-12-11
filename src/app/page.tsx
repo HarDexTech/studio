@@ -10,13 +10,13 @@ import type { TestResult, TestSettings, Question } from '@/lib/types';
 
 export default function Home() {
     const [view, setView] = useState<'upload' | 'studying' | 'testing' | 'results'>('upload');
-    const [documentInfo, setDocumentInfo] = useState<{ text: string; dataUri: string; file: File; } | null>(null);
+    const [documentInfo, setDocumentInfo] = useState<{ text: string; file: { name: string, type: string, size: number } } | null>(null);
     const [initialQuestions, setInitialQuestions] = useState<Question[]>([]);
     const [results, setResults] = useState<TestResult[]>([]);
     const [testSettings, setTestSettings] = useState<TestSettings | null>(null);
 
-    const handleDocumentUploaded = (docText: string, docDataUri: string, docFile: File) => {
-        setDocumentInfo({ text: docText, dataUri: docDataUri, file: docFile });
+    const handleDocumentUploaded = (docText: string, docFile: { name: string, type: string, size: number }) => {
+        setDocumentInfo({ text: docText, file: docFile });
         setView('studying');
     };
 
