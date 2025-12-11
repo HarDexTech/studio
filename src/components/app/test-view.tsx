@@ -167,14 +167,70 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const nextButtonRef = useRef<HTMLButtonElement>(null);
     const submitButtonRef = useRef<HTMLButtonElement>(null);
-    const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    
+    const timerCallback = useRef<() => void>();
 
     const finishTest = useCallback((finalResults: TestResult[]) => {
-        if (timerIntervalRef.current) {
-            clearInterval(timerIntervalRef.current);
-        }
         onTestFinished(finalResults);
     }, [onTestFinished]);
+
+    // This effect contains the logic for a single timer tick.
+    useEffect(() => {
+        timerCallback.current = () => {
+            if (isLoading || isGenerating || isTimerPaused) {
+                return;
+            }
+    
+            setTimeLeft(prev => {
+                if (prev === null) return null;
+                if (prev > 1) {
+                    return prev - 1;
+                }
+
+                // Timer is at 1, about to hit 0. Finish the test.
+                let finalResults = [...results];
+                const answeredQuestions = new Set(finalResults.map(r => r.question.question));
+
+                if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
+                    finalResults.push({
+                        question: currentQuestion,
+                        userAnswer: '',
+                        isCorrect: false,
+                        feedback: "Time ran out and this question was skipped.",
+                    });
+                    answeredQuestions.add(currentQuestion.question);
+                }
+
+                questions.forEach(q => {
+                    if (!answeredQuestions.has(q.question)) {
+                        finalResults.push({
+                            question: q,
+                            userAnswer: '',
+                            isCorrect: false,
+                            feedback: "Time ran out before reaching this question.",
+                        });
+                    }
+                });
+                
+                finishTest(finalResults);
+                return 0;
+            });
+        };
+    });
+
+    // This effect sets up and tears down the interval.
+    useEffect(() => {
+        if (!settings.timerEnabled) {
+            return;
+        }
+
+        const intervalId = setInterval(() => {
+            timerCallback.current?.();
+        }, 1000);
+
+        return () => clearInterval(intervalId);
+    }, [settings.timerEnabled, finishTest]);
+
     
     // Background question generation
     useEffect(() => {
@@ -258,56 +314,6 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         generateRemainingQuestions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isLoading]); // Rerun when loading state changes
-
-
-    useEffect(() => {
-        if (!settings.timerEnabled || timerIntervalRef.current) return;
-    
-        timerIntervalRef.current = setInterval(() => {
-            if (!isLoading && !isGenerating && !isTimerPaused) {
-                setTimeLeft(prev => {
-                    if (prev === null) return null;
-                    if (prev > 1) {
-                        return prev - 1;
-                    }
-    
-                    // Timer is about to hit 0
-                    let finalResults = [...results];
-                    const answeredQuestions = new Set(finalResults.map(r => r.question.question));
-    
-                    if (currentQuestion && !answeredQuestions.has(currentQuestion.question)) {
-                        finalResults.push({
-                            question: currentQuestion,
-                            userAnswer: '',
-                            isCorrect: false,
-                            feedback: "Time ran out and this question was skipped.",
-                        });
-                        answeredQuestions.add(currentQuestion.question);
-                    }
-    
-                    questions.forEach(q => {
-                        if (!answeredQuestions.has(q.question)) {
-                            finalResults.push({
-                                question: q,
-                                userAnswer: '',
-                                isCorrect: false,
-                                feedback: "Time ran out before reaching this question.",
-                            });
-                        }
-                    });
-                    
-                    finishTest(finalResults);
-                    return 0;
-                });
-            }
-        }, 1000);
-    
-        return () => {
-            if (timerIntervalRef.current) {
-                clearInterval(timerIntervalRef.current);
-            }
-        };
-    }, [settings.timerEnabled, isLoading, isGenerating, isTimerPaused, questions, results, currentQuestion, finishTest]);
 
 
     useEffect(() => {
