@@ -94,6 +94,7 @@ function AskAiDialog({ open, onOpenChange, documentText, question, onTimerPause,
             onTimerPause();
             handleAskAi();
         } else {
+            // This is the fix: ensure the timer resumes whenever the dialog closes.
             onTimerResume();
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
