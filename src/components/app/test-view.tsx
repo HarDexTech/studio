@@ -58,6 +58,32 @@ const shuffleArray = <T>(array: T[]): T[] => {
     return newArray;
 };
 
+const AI_CONTEXT_LIMIT = 1_000_000; // ~1M characters as a safe context limit
+
+const createSampledText = (text: string, limit: number): string => {
+    if (text.length <= limit) {
+        return text;
+    }
+
+    const third = Math.floor(limit / 3);
+    const beginning = text.substring(0, third);
+    
+    const middleStart = Math.floor(text.length / 2) - Math.floor(third / 2);
+    const middle = text.substring(middleStart, middleStart + third);
+
+    const end = text.substring(text.length - third);
+
+    return [
+        "--- START OF DOCUMENT SAMPLE ---",
+        beginning,
+        "--- MIDDLE OF DOCUMENT ---",
+        middle,
+        "--- END OF DOCUMENT ---",
+        end,
+        "--- END OF DOCUMENT SAMPLE ---"
+    ].join('\n\n...\n\n');
+};
+
 function AskAiDialog({ open, onOpenChange, documentText, question, onTimerPause, onTimerResume }: { open: boolean, onOpenChange: (open: boolean) => void, documentText: string, question: Question, onTimerPause: () => void, onTimerResume: () => void }) {
     const [isLoading, setIsLoading] = useState(false);
     const [explanation, setExplanation] = useState<string | null>(null);
@@ -78,9 +104,10 @@ function AskAiDialog({ open, onOpenChange, documentText, question, onTimerPause,
         setExplanation(null);
         try {
             const correctAnswer = 'correctAnswer' in question ? String(question.correctAnswer) : 'N/A for this question type';
+            const documentContentForAI = createSampledText(documentText, AI_CONTEXT_LIMIT);
 
             const result = await explainQuestion({
-                documentContent: documentText,
+                documentContent: documentContentForAI,
                 question: question.question,
                 correctAnswer: correctAnswer,
             });
@@ -229,7 +256,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         }, 1000);
 
         return () => clearInterval(intervalId);
-    }, [settings.timerEnabled, finishTest]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [settings.timerEnabled]);
 
     
     // Background question generation
@@ -241,6 +269,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             backgroundGenerationStarted.current = true;
             
             let currentGeneratedQuestions = [...questions];
+            const documentContentForAI = createSampledText(documentInfo.text, AI_CONTEXT_LIMIT);
 
             for (let i = currentGeneratedQuestions.length; i < totalQuestionsToGenerate; i++) {
                 while (isLoading) { // Pause generation if validation is in progress
@@ -250,7 +279,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 setIsGenerating(true);
                 try {
                     const result = await generateSingleTestQuestion({
-                        documentContent: documentInfo.text,
+                        documentContent: documentContentForAI,
                         questionType: settings.questionType,
                         difficulty: settings.difficulty,
                         questionSource: settings.questionSource,
@@ -362,8 +391,9 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     : `Incorrect. The correct answer is ${String((currentQuestion as TrueFalseQuestion).correctAnswer)}.`;
                 validationResult = { isCorrect, feedback };
              } else {
+                const documentContentForAI = createSampledText(documentInfo.text, AI_CONTEXT_LIMIT);
                 validationResult = await validateUserAnswer({
-                    documentContent: documentInfo.text,
+                    documentContent: documentContentForAI,
                     question: currentQuestion.question,
                     questionType: currentQuestion.type,
                     userAnswer: userAnswer,

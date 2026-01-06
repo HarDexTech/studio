@@ -16,6 +16,33 @@ type StudyViewProps = {
     onStartNew: () => void;
 };
 
+const AI_CONTEXT_LIMIT = 1_000_000; // ~1M characters as a safe context limit
+
+const createSampledText = (text: string, limit: number): string => {
+    if (text.length <= limit) {
+        return text;
+    }
+
+    const third = Math.floor(limit / 3);
+    const beginning = text.substring(0, third);
+    
+    const middleStart = Math.floor(text.length / 2) - Math.floor(third / 2);
+    const middle = text.substring(middleStart, middleStart + third);
+
+    const end = text.substring(text.length - third);
+
+    return [
+        "--- START OF DOCUMENT SAMPLE ---",
+        beginning,
+        "--- MIDDLE OF DOCUMENT ---",
+        middle,
+        "--- END OF DOCUMENT ---",
+        end,
+        "--- END OF DOCUMENT SAMPLE ---"
+    ].join('\n\n...\n\n');
+};
+
+
 function QnaSection({ documentText }: { documentText: string }) {
     const { toast } = useToast();
     const [qnaQuestion, setQnaQuestion] = useState('');
@@ -27,9 +54,12 @@ function QnaSection({ documentText }: { documentText: string }) {
 
         setIsQnaLoading(true);
         setQnaAnswer(null);
+
+        const documentContentForAI = createSampledText(documentText, AI_CONTEXT_LIMIT);
+        
         try {
             const result = await answerDocumentQuestion({
-                documentContent: documentText,
+                documentContent: documentContentForAI,
                 question: qnaQuestion,
             });
             setQnaAnswer(result);

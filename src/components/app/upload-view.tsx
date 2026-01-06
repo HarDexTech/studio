@@ -31,7 +31,7 @@ const parsingSteps = [
 
 const INITIAL_BATCH_SIZE = 5;
 const BATCHING_THRESHOLD = 10;
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const AI_CONTEXT_LIMIT = 1_000_000; // ~1M characters as a safe context limit
 
 function RecentDocuments({ onSelect }: { onSelect: (doc: CachedDocument) => void }) {
     const [recentDocs, setRecentDocs] = useState<CachedDocument[]>([]);
@@ -81,6 +81,31 @@ function RecentDocuments({ onSelect }: { onSelect: (doc: CachedDocument) => void
     );
 }
 
+const createSampledText = (text: string, limit: number): string => {
+    if (text.length <= limit) {
+        return text;
+    }
+
+    // Take chunks from the beginning, middle, and end
+    const third = Math.floor(limit / 3);
+    const beginning = text.substring(0, third);
+    
+    const middleStart = Math.floor(text.length / 2) - Math.floor(third / 2);
+    const middle = text.substring(middleStart, middleStart + third);
+
+    const end = text.substring(text.length - third);
+
+    return [
+        "--- START OF DOCUMENT SAMPLE ---",
+        beginning,
+        "--- MIDDLE OF DOCUMENT ---",
+        middle,
+        "--- END OF DOCUMENT ---",
+        end,
+        "--- END OF DOCUMENT SAMPLE ---"
+    ].join('\n\n...\n\n');
+};
+
 export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocument }: UploadViewProps) {
     const { toast } = useToast();
     const [file, setFile] = useState<File | null>(existingDocument?.file ? new File([], existingDocument.file.name) : null);
@@ -119,14 +144,6 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
     const handleFileChange = async (selectedFile: File | null) => {
         if (!selectedFile) return;
         
-        if (selectedFile.size > MAX_FILE_SIZE) {
-            handleError(`File size exceeds the 10MB limit. Please upload a smaller document.`, "File Too Large");
-            if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-            }
-            return;
-        }
-
         setFile(selectedFile);
         setIsParsing(true);
         setLoadingMessage(parsingSteps[0]);
@@ -243,6 +260,8 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         
         setLoadingMessage(useBatching ? `Generating initial batch of ${questionsToGenerate} questions...` : 'Warming up the AI...');
 
+        const documentContentForAI = createSampledText(existingDocument.text, AI_CONTEXT_LIMIT);
+
         const generatedQuestions: Question[] = [];
         try {
             for (let i = 0; i < questionsToGenerate; i++) {
@@ -250,7 +269,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                     setLoadingMessage(`Generating question ${i + 1} of ${settings.numberOfQuestions}...`);
                 }
                 const result = await generateSingleTestQuestion({
-                    documentContent: existingDocument.text,
+                    documentContent: documentContentForAI,
                     questionType: settings.questionType,
                     difficulty: settings.difficulty,
                     questionSource: settings.questionSource,
@@ -457,7 +476,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                                 <>
                                     <p className="font-semibold text-foreground">Drag & drop your file here</p>
                                     <p>or click to browse</p>
-                                    <p className="text-xs mt-2">PDF, DOCX, PPTX, TXT supported (Max 10MB)</p>
+                                    <p className="text-xs mt-2">PDF, DOCX, PPTX, TXT supported</p>
                                 </>
                             )}
                         </div>
