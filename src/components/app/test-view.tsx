@@ -94,7 +94,6 @@ function AskAiDialog({ open, onOpenChange, documentText, question, onTimerPause,
             onTimerPause();
             handleAskAi();
         } else {
-            // This is the fix: ensure the timer resumes whenever the dialog closes.
             onTimerResume();
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,7 +187,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const backgroundGenerationStarted = useRef(false);
     const generationErrorToastId = useRef<string | null>(null);
     const [isAskAiDialogOpen, setIsAskAiDialogOpen] = useState(false);
-    const [rateLimitReached] = useState(false);
+    const [rateLimitReached, setRateLimitReached] = useState(false);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
@@ -259,7 +258,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
         return () => clearInterval(intervalId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [settings.timerEnabled]);
+    }, [settings.timerEnabled, isLoading, isTimerPaused]);
 
     
     // Background question generation
@@ -274,7 +273,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
             const documentContentForAI = createSampledText(documentInfo.text, AI_CONTEXT_LIMIT);
 
             for (let i = currentGeneratedQuestions.length; i < totalQuestionsToGenerate; i++) {
-                while (isLoading) { // Pause generation if validation is in progress
+                // Pause generation if validation is in progress, timer is paused, or dialog is open
+                while (isLoading || isTimerPaused) { 
                     await new Promise(resolve => setTimeout(resolve, 500));
                 }
 
@@ -299,11 +299,11 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 } catch (error) {
                     console.error('Failed to generate a background question:', error);
                     const errorMessage = (error as Error)?.message || 'An unknown error occurred.';
-                    const isRateLimitError = errorMessage.includes('429');
+                    const isRateLimitError = errorMessage.includes('429') || errorMessage.includes('RESOURCE_EXHAUSTED');
                     const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
 
                     if (isRateLimitError) {
-                        
+                        setRateLimitReached(true);
                         toast({
                             variant: 'destructive',
                             title: 'AI Rate Limit Reached',
@@ -345,7 +345,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
 
         generateRemainingQuestions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isLoading]); // Rerun when loading state changes
+    }, [isLoading, isTimerPaused]); // Rerun when loading state or timer pause state changes
 
 
     useEffect(() => {
@@ -518,24 +518,16 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 );
             case 'true or false':
                  return (
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        <Button
-                            variant={userAnswer === 'true' ? 'default' : 'outline'}
-                            onClick={() => setUserAnswer('true')}
-                            disabled={isAnswered || isLoading}
-                            className="flex-1 h-12 text-lg"
-                        >
-                            True
-                        </Button>
-                        <Button
-                             variant={userAnswer === 'false' ? 'default' : 'outline'}
-                             onClick={() => setUserAnswer('false')}
-                             disabled={isAnswered || isLoading}
-                             className="flex-1 h-12 text-lg"
-                        >
-                            False
-                        </Button>
-                    </div>
+                    <RadioGroup value={userAnswer} onValueChange={setUserAnswer} disabled={isAnswered || isLoading} className="flex flex-col sm:flex-row gap-4">
+                        <div className="flex items-center space-x-3 p-3 rounded-md border border-input has-[:checked]:border-primary has-[:checked]:bg-primary/5 flex-1">
+                            <RadioGroupItem value="true" id="choice-true" />
+                            <Label htmlFor="choice-true" className="flex-1 cursor-pointer">True</Label>
+                        </div>
+                        <div className="flex items-center space-x-3 p-3 rounded-md border border-input has-[:checked]:border-primary has-[:checked]:bg-primary/5 flex-1">
+                            <RadioGroupItem value="false" id="choice-false" />
+                            <Label htmlFor="choice-false" className="flex-1 cursor-pointer">False</Label>
+                        </div>
+                    </RadioGroup>
                 );
             case 'fill-in-the-blank':
             case 'theory':
@@ -554,7 +546,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const questionsAvailable = questions.length;
     const isNextQuestionReady = questions.length > currentQuestionIndex + 1;
-    const isTestFinished = currentQuestionIndex >= questionsAvailable - 1;
+    const isTestFinished = isAnswered && currentQuestionIndex >= questionsAvailable - 1;
 
 
     return (
@@ -576,8 +568,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                  </div>
                  <div className="flex items-center gap-4">
                     {timeLeft !== null && (
-                        <div className="flex items-center gap-2 text-lg font-semibold text-primary shrink-0">
-                            {isLoading || isTimerPaused ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
+                        <div className={`flex items-center gap-2 text-lg font-semibold shrink-0 ${isTimerPaused ? 'text-muted-foreground' : 'text-primary'}`}>
+                            {isTimerPaused ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
                             <span>{formatTime(timeLeft)}</span>
                         </div>
                     )}
