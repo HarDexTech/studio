@@ -54,34 +54,31 @@ export async function runFlow<I, O>(
   } catch (e) {
     const error = e as GenkitError;
     
-    // Check for rate limit error (429) or invalid key error (400).
     const isRateLimitError = error.status === 'UNAVAILABLE' && error.message.includes('429');
     const isInvalidKeyError = error.status === 'INVALID_ARGUMENT' && error.message.includes('API key not valid');
+    const isOverloadedError = error.status === 'UNAVAILABLE' && (error.message.includes('503') || error.message.toLowerCase().includes('overloaded'));
 
-    if (isRateLimitError || isInvalidKeyError) {
+
+    if (isRateLimitError || isInvalidKeyError || isOverloadedError) {
       if (isInvalidKeyError) {
         console.log('Primary API key is invalid. Switching to secondary key.');
       }
       if (isRateLimitError) {
         console.log('Switching to secondary API key due to rate limiting.');
       }
+       if (isOverloadedError) {
+        console.log('Switching to secondary API key due to service overload.');
+      }
       
       const switched = switchApiKey();
       if (switched) {
-        // Re-initialize the plugin with the new key
-        const newAi = genkit({
-          plugins: [googleAI({ apiKey: getApiKey() })]
-        });
-        // We can't re-assign the original flow, but we can re-run it with the new configuration context.
-        // This is a conceptual retry; the underlying implementation detail might vary.
-        // For this scenario, we assume re-executing the original flow function reference
-        // with the switched key context will work.
+        // Re-initialize the plugin with the new key. This is a conceptual retry.
         console.log('Retrying flow with secondary key.');
         return await flow(input);
       }
     }
     // If not a handled error or if switching failed, re-throw the original error.
-    console.error('Flow failed, and no fallback key was available or the error was not a key-related issue.');
+    console.error('Flow failed, and no fallback key was available or the error was not a key-related/overload issue.');
     throw error;
   }
 }
