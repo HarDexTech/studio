@@ -12,10 +12,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson, FileType, History } from 'lucide-react';
+import { UploadCloud, ListChecks, Baseline, MessageSquare, Loader2, CheckSquare, Timer, BrainCircuit, Brain, BrainCog, FileText, FileJson, FileType, History, AlertCircle } from 'lucide-react';
 import type { TestSettings, Question, CachedDocument } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { getRecentDocuments, addRecentDocument } from '@/lib/storage';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 type UploadViewProps = {
     onDocumentUploaded: (documentText: string, file: { name: string, type: string, size: number }) => void;
@@ -123,6 +124,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
     const [isParsing, setIsParsing] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [rateLimitError, setRateLimitError] = useState<{ message: string; partialQuestions: Question[] } | null>(null);
 
     const isTestCreationMode = !!existingDocument;
 
@@ -254,6 +256,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
         }
 
         setIsLoading(true);
+        setRateLimitError(null);
 
         const useBatching = settings.numberOfQuestions >= BATCHING_THRESHOLD;
         const questionsToGenerate = useBatching ? INITIAL_BATCH_SIZE : settings.numberOfQuestions;
@@ -291,7 +294,10 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
             const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
 
             if (isRateLimitError) {
-                handleError("You've exceeded the free tier quota for the AI. Please wait a moment and try again, or upgrade your plan.", "AI Rate Limit Reached");
+                setRateLimitError({
+                    message: "You've exceeded the free tier quota for the AI. No more questions can be generated at this time.",
+                    partialQuestions: generatedQuestions
+                });
             } else if (isServiceUnavailable) {
                 handleError('The AI model is temporarily overloaded. Please wait a moment and try generating the test again.', 'AI Service Unavailable');
             } else {
@@ -299,6 +305,15 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
             }
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    const handleStartWithPartial = () => {
+        if (rateLimitError && rateLimitError.partialQuestions.length > 0) {
+            onTestGenerated(rateLimitError.partialQuestions, {
+                ...settings,
+                numberOfQuestions: rateLimitError.partialQuestions.length,
+            });
         }
     };
 
@@ -344,6 +359,22 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                         <CardDescription className="text-center">Adjust the settings for the test based on your document: <span className="font-semibold text-primary">{existingDocument.file.name}</span></CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
+                        {rateLimitError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertTitle>AI Rate Limit Reached</AlertTitle>
+                                <AlertDescription>
+                                    {rateLimitError.message}
+                                    {rateLimitError.partialQuestions.length > 0 && (
+                                        <div className="mt-4">
+                                            <Button onClick={handleStartWithPartial} className="w-full">
+                                                Start Test with {rateLimitError.partialQuestions.length} Generated Questions
+                                            </Button>
+                                        </div>
+                                    )}
+                                </AlertDescription>
+                            </Alert>
+                        )}
                         {/* Settings Form */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
@@ -423,7 +454,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                     <CardFooter>
                         <Button
                             onClick={handleGenerateTest}
-                            disabled={isLoading}
+                            disabled={isLoading || !!rateLimitError}
                             className="w-full"
                             size="lg"
                         >

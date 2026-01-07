@@ -32,7 +32,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut, Sparkles, HelpCircle } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Timer, Hourglass, LogOut, Sparkles, HelpCircle, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 type TestViewProps = {
@@ -188,6 +188,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const backgroundGenerationStarted = useRef(false);
     const generationErrorToastId = useRef<string | null>(null);
     const [isAskAiDialogOpen, setIsAskAiDialogOpen] = useState(false);
+    const [rateLimitReached, setRateLimitReached] = useState(false);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
@@ -302,10 +303,11 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
 
                     if (isRateLimitError) {
+                        setRateLimitReached(true);
                         toast({
                             variant: 'destructive',
                             title: 'AI Rate Limit Reached',
-                            description: "You've exceeded the free tier quota. No more questions can be generated at this time.",
+                            description: "You've exceeded the free tier quota. No more questions can be generated.",
                         });
                         // Stop trying to generate more questions
                         break;
@@ -439,7 +441,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         };
         setResults(prev => [...prev, skippedResult]);
         
-        if (currentQuestionIndex < totalQuestionsToGenerate - 1) {
+        if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
             finishTest([...results, skippedResult]);
@@ -447,7 +449,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     };
 
     const handleNext = () => {
-        if (currentQuestionIndex < totalQuestionsToGenerate - 1) {
+        if (currentQuestionIndex < questions.length - 1) {
             setCurrentQuestionIndex(prev => prev + 1);
         } else {
             finishTest(results);
@@ -552,7 +554,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     
     const questionsAvailable = questions.length;
     const isNextQuestionReady = questions.length > currentQuestionIndex + 1;
-    const isTestFinished = currentQuestionIndex >= totalQuestionsToGenerate - 1;
+    const isTestFinished = currentQuestionIndex >= questionsAvailable - 1;
 
 
     return (
@@ -585,13 +587,22 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                 <CardHeader>
                     <div className='flex justify-between items-center'>
                       <CardTitle className="text-2xl font-headline">
-                          Question {currentQuestionIndex + 1} of {totalQuestionsToGenerate}
+                          Question {currentQuestionIndex + 1} of {questionsAvailable}
                       </CardTitle>
-                      {questionsAvailable < totalQuestionsToGenerate && <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+                      {questionsAvailable < totalQuestionsToGenerate && !rateLimitReached && <div className='flex items-center gap-2 text-sm text-muted-foreground'>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         <span>Generating questions... ({questionsAvailable}/{totalQuestionsToGenerate})</span>
                       </div>}
                     </div>
+                     {rateLimitReached && (
+                        <Alert variant="destructive" className="mt-4">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>AI Rate Limit Reached</AlertTitle>
+                            <AlertDescription>
+                                No more questions can be generated. The test will finish after the last generated question.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <p className="text-lg font-medium">{currentQuestion.question}</p>
@@ -660,8 +671,8 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                               </Button>
                             </>
                         ) : (
-                            <Button ref={nextButtonRef} onClick={handleNext} className="w-full sm:w-auto" disabled={isGenerating && !isNextQuestionReady}>
-                                 {isGenerating && !isNextQuestionReady ? (
+                            <Button ref={nextButtonRef} onClick={handleNext} className="w-full sm:w-auto" disabled={isGenerating && !isNextQuestionReady && !isTestFinished}>
+                                 {isGenerating && !isNextQuestionReady && !isTestFinished ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                         <span>Preparing next question...</span>
