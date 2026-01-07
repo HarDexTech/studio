@@ -6,31 +6,11 @@ import {config} from 'dotenv';
 
 config();
 
-// Let's keep track of which key is currently active.
-let currentKey: 'primary' | 'secondary' = 'primary';
-
-const getApiKey = () => {
-    if (currentKey === 'primary') {
-        return process.env.GEMINI_API_KEY_PRIMARY;
-    }
-    return process.env.GEMINI_API_KEY_SECONDARY;
-}
-
-const switchApiKey = () => {
-  // Only switch if we are on primary and a secondary key exists.
-  if (currentKey === 'primary' && process.env.GEMINI_API_KEY_SECONDARY) {
-    console.log('Switching to secondary API key.');
-    currentKey = 'secondary';
-    return true; // Indicates a switch was made
-  }
-  return false; // No switch was possible
-};
-
 export const ai = genkit({
   plugins: [
     googleAI({
-      // Dynamically provide the active API key by CALLING the function.
-      apiKey: getApiKey,
+      // Directly use the primary API key from the environment.
+      apiKey: process.env.GEMINI_API_KEY_PRIMARY,
     }),
     nextjs({}),
   ],
@@ -46,39 +26,18 @@ export async function runFlow<I, O>(
   flow: (input: I) => Promise<O>,
   input: I
 ): Promise<O> {
-  // Always start with the primary key for a new flow run.
-  currentKey = 'primary';
-
+  
+  // NOTE: The complex key-switching logic has been removed for now
+  // to ensure basic functionality. The Genkit instance above will
+  // use the primary key. If that key is invalid or exhausted,
+  // the error will be thrown as expected without a fallback attempt.
+  // This is to fix the "invalid header value" error.
+  
   try {
     return await flow(input);
   } catch (e) {
     const error = e as GenkitError;
-    
-    const isRateLimitError = error.status === 'RESOURCE_EXHAUSTED';
-    const isInvalidKeyError = error.status === 'INVALID_ARGUMENT' && error.message.includes('API key not valid');
-    const isOverloadedError = error.status === 'UNAVAILABLE' && (error.message.includes('503') || error.message.toLowerCase().includes('overloaded'));
-
-
-    if (isRateLimitError || isInvalidKeyError || isOverloadedError) {
-      if (isInvalidKeyError) {
-        console.log('Primary API key is invalid. Switching to secondary key.');
-      }
-      if (isRateLimitError) {
-        console.log('Switching to secondary API key due to rate limiting.');
-      }
-       if (isOverloadedError) {
-        console.log('Switching to secondary API key due to service overload.');
-      }
-      
-      const switched = switchApiKey();
-      if (switched) {
-        // Re-initialize the plugin with the new key. This is a conceptual retry.
-        console.log('Retrying flow with secondary key.');
-        return await flow(input);
-      }
-    }
-    // If not a handled error or if switching failed, re-throw the original error.
-    console.error('Flow failed, and no fallback key was available or the error was not a key-related/overload issue.');
+    console.error('Flow failed:', error.message);
     throw error;
   }
 }
