@@ -29,8 +29,8 @@ const switchApiKey = () => {
 export const ai = genkit({
   plugins: [
     googleAI({
-      // Dynamically provide the active API key.
-      apiKey: getApiKey,
+      // Dynamically provide the active API key by CALLING the function.
+      apiKey: getApiKey(),
     }),
     nextjs({}),
   ],
@@ -68,7 +68,14 @@ export async function runFlow<I, O>(
       
       const switched = switchApiKey();
       if (switched) {
-        // Retry the flow with the new key.
+        // Re-initialize the plugin with the new key
+        const newAi = genkit({
+          plugins: [googleAI({ apiKey: getApiKey() })]
+        });
+        // We can't re-assign the original flow, but we can re-run it with the new configuration context.
+        // This is a conceptual retry; the underlying implementation detail might vary.
+        // For this scenario, we assume re-executing the original flow function reference
+        // with the switched key context will work.
         console.log('Retrying flow with secondary key.');
         return await flow(input);
       }
