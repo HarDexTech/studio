@@ -11,6 +11,7 @@ This project is built with Next.js, React, Tailwind CSS, ShadCN UI, and Genkit f
 - **Customizable Test Generation:** Create tests with various question types (Multiple Choice, True/False, Fill-in-the-Blank, etc.), difficulty levels, and optional timers.
 - **Interactive Test Experience:** Get instant feedback on your answers and ask the AI for detailed explanations for incorrect questions.
 - **Downloadable Results:** Save a PDF summary of your test performance for offline review.
+- **API Key Fallback:** Automatically switches to a secondary API key if the primary key hits its rate limit.
 
 ## Prerequisites
 
@@ -24,17 +25,21 @@ Follow these steps to get your StudyBuddy AI application running locally.
 
 ### 1. Set Up Your Environment Variables
 
-The application uses the Google Gemini API for its generative AI features. You will need an API key to run the project.
+The application uses the Google Gemini API for its generative AI features. You will need an API key to run the project. To enable the automatic key fallback, you can provide a second key.
 
-1.  **Get a Gemini API Key:** Visit [Google AI Studio](https://aistudio.google.com/app/apikey) to generate your free API key.
+1.  **Get a Gemini API Key:** Visit [Google AI Studio](https://aistudio.google.com/app/apikey) to generate your free API key(s).
 2.  **Create an Environment File:** In the root directory of the project, create a new file named `.env`.
-3.  **Add Your API Key:** Open the `.env` file and add your Gemini API key as follows:
+3.  **Add Your API Key(s):** Open the `.env` file and add your Gemini API keys as follows. The secondary key is optional.
 
     ```
-    GEMINI_API_KEY=YOUR_API_KEY_HERE
+    # The main key to use for API calls.
+    GEMINI_API_KEY_PRIMARY=YOUR_PRIMARY_API_KEY_HERE
+
+    # (Optional) A fallback key to use if the primary key runs out of quota.
+    GEMINI_API_KEY_SECONDARY=YOUR_SECONDARY_API_KEY_HERE
     ```
 
-    Replace `YOUR_API_KEY_HERE` with the actual key you obtained from Google AI Studio.
+    Replace `YOUR_PRIMARY_API_KEY_HERE` with the actual key you obtained from Google AI Studio. If you have a second key, add it as `GEMINI_API_KEY_SECONDARY`.
 
 ### 2. Install Dependencies
 

@@ -8,7 +8,7 @@
  * - GenerateSingleTestQuestionOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const GenerateSingleTestQuestionInputSchema = z.object({
@@ -59,7 +59,7 @@ const GenerateSingleTestQuestionOutputSchema = z.union([
 export type GenerateSingleTestQuestionOutput = z.infer<typeof GenerateSingleTestQuestionOutputSchema>;
 
 export async function generateSingleTestQuestion(input: GenerateSingleTestQuestionInput): Promise<GenerateSingleTestQuestionOutput> {
-  const result = await generateSingleTestQuestionFlow(input);
+  const result = await runFlow(generateSingleTestQuestionFlow, input);
   // Manually add the type back in for the non-"all" cases.
   if (input.questionType !== 'all') {
     return {
@@ -123,8 +123,6 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
     name: 'generateSingleTestQuestionFlow',
     inputSchema: GenerateSingleTestQuestionInputSchema,
     outputSchema: GenerateSingleTestQuestionOutputSchema,
-    // Add retry logic for "503" errors
-    retries: 3,
   },
   async input => {
     const isStrict = input.questionSource === 'strict';

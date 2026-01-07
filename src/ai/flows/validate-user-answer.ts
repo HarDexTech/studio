@@ -9,7 +9,7 @@
  * - ValidateUserAnswerOutput - The return type for the validateUserAnswer function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ValidateUserAnswerInputSchema = z.object({
@@ -30,7 +30,7 @@ const ValidateUserAnswerOutputSchema = z.object({
 export type ValidateUserAnswerOutput = z.infer<typeof ValidateUserAnswerOutputSchema>;
 
 export async function validateUserAnswer(input: ValidateUserAnswerInput): Promise<ValidateUserAnswerOutput> {
-  return validateUserAnswerFlow(input);
+  return runFlow(validateUserAnswerFlow, input);
 }
 
 const prompt = ai.definePrompt({
@@ -91,8 +91,6 @@ const validateUserAnswerFlow = ai.defineFlow(
     name: 'validateUserAnswerFlow',
     inputSchema: ValidateUserAnswerInputSchema,
     outputSchema: ValidateUserAnswerOutputSchema,
-    // Add retry logic for "503" errors
-    retries: 3,
   },
   async input => {
     const isStrict = input.questionSource === 'strict';

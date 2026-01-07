@@ -8,7 +8,7 @@
  * - ExplainQuestionOutput - The return type for the function.
  */
 
-import {ai} from '@/ai/genkit';
+import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ExplainQuestionInputSchema = z.object({
@@ -26,7 +26,7 @@ const ExplainQuestionOutputSchema = z.object({
 export type ExplainQuestionOutput = z.infer<typeof ExplainQuestionOutputSchema>;
 
 export async function explainQuestion(input: ExplainQuestionInput): Promise<ExplainQuestionOutput> {
-  return explainQuestionFlow(input);
+  return runFlow(explainQuestionFlow, input);
 }
 
 const prompt = ai.definePrompt({
@@ -57,8 +57,6 @@ const explainQuestionFlow = ai.defineFlow(
     name: 'explainQuestionFlow',
     inputSchema: ExplainQuestionInputSchema,
     outputSchema: ExplainQuestionOutputSchema,
-    // Add retry logic for "503" errors
-    retries: 3,
   },
   async input => {
     const {output} = await prompt(input);
