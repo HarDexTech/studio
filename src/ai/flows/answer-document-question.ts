@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to answer a user's question based on document content.
@@ -52,6 +53,8 @@ const answerDocumentQuestionFlow = ai.defineFlow(
     name: 'answerDocumentQuestionFlow',
     inputSchema: AnswerDocumentQuestionInputSchema,
     outputSchema: AnswerDocumentQuestionOutputSchema,
+    // Add retry logic for "503" errors
+    retries: 3,
   },
   async input => {
     const {output} = await prompt(input);

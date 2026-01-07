@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to provide a detailed explanation for a test question.
@@ -56,6 +57,8 @@ const explainQuestionFlow = ai.defineFlow(
     name: 'explainQuestionFlow',
     inputSchema: ExplainQuestionInputSchema,
     outputSchema: ExplainQuestionOutputSchema,
+    // Add retry logic for "503" errors
+    retries: 3,
   },
   async input => {
     const {output} = await prompt(input);

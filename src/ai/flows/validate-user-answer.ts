@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -90,6 +91,8 @@ const validateUserAnswerFlow = ai.defineFlow(
     name: 'validateUserAnswerFlow',
     inputSchema: ValidateUserAnswerInputSchema,
     outputSchema: ValidateUserAnswerOutputSchema,
+    // Add retry logic for "503" errors
+    retries: 3,
   },
   async input => {
     const isStrict = input.questionSource === 'strict';

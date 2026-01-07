@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow to generate a single test question.
@@ -122,6 +123,8 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
     name: 'generateSingleTestQuestionFlow',
     inputSchema: GenerateSingleTestQuestionInputSchema,
     outputSchema: GenerateSingleTestQuestionOutputSchema,
+    // Add retry logic for "503" errors
+    retries: 3,
   },
   async input => {
     const isStrict = input.questionSource === 'strict';
