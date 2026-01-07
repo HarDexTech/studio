@@ -22,6 +22,7 @@ type UploadViewProps = {
     onDocumentUploaded: (documentText: string, file: { name: string, type: string, size: number }) => void;
     onTestGenerated: (questions: Question[], settings: TestSettings) => void;
     existingDocument?: { text: string; file: { name: string, type: string, size: number } } | null;
+    isTestCreationMode: boolean;
 };
 
 const parsingSteps = [
@@ -107,7 +108,7 @@ const createSampledText = (text: string, limit: number): string => {
     ].join('\n\n...\n\n');
 };
 
-export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocument }: UploadViewProps) {
+export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocument, isTestCreationMode }: UploadViewProps) {
     const { toast } = useToast();
     const [file, setFile] = useState<File | null>(existingDocument?.file ? new File([], existingDocument.file.name) : null);
     
@@ -125,8 +126,6 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
     const [isDragging, setIsDragging] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [rateLimitError, setRateLimitError] = useState<{ message: string; partialQuestions: Question[] } | null>(null);
-
-    const isTestCreationMode = !!existingDocument;
 
     useEffect(() => {
         let interval: NodeJS.Timeout;
@@ -356,7 +355,7 @@ export function UploadView({ onDocumentUploaded, onTestGenerated, existingDocume
                  <Card className="w-full animate-in fade-in-50 duration-500">
                     <CardHeader>
                         <CardTitle className="text-3xl font-bold text-center font-headline">Create Your Test</CardTitle>
-                        <CardDescription className="text-center">Adjust the settings for the test based on your document: <span className="font-semibold text-primary">{existingDocument.file.name}</span></CardDescription>
+                        <CardDescription className="text-center">Adjust the settings for the test based on your document: <span className="font-semibold text-primary">{existingDocument?.file.name}</span></CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
                         {rateLimitError && (

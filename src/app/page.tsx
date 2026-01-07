@@ -14,19 +14,23 @@ export default function Home() {
     const [initialQuestions, setInitialQuestions] = useState<Question[]>([]);
     const [results, setResults] = useState<TestResult[]>([]);
     const [testSettings, setTestSettings] = useState<TestSettings | null>(null);
+    const [isCreatingTest, setIsCreatingTest] = useState(false);
 
     const handleDocumentUploaded = (docText: string, docFile: { name: string, type: string, size: number }) => {
         setDocumentInfo({ text: docText, file: docFile });
+        setIsCreatingTest(false);
         setView('studying');
     };
 
     const handleStartTestCreation = () => {
-        setView('upload'); // Reuse upload view for test settings
+        setIsCreatingTest(true);
+        setView('upload'); 
     }
 
     const handleTestGenerated = (generatedQuestions: Question[], settings: TestSettings) => {
         setInitialQuestions(generatedQuestions);
         setTestSettings(settings);
+        setIsCreatingTest(false);
         setView('testing');
     };
 
@@ -41,12 +45,13 @@ export default function Home() {
         setDocumentInfo(null);
         setResults([]);
         setTestSettings(null);
+        setIsCreatingTest(false);
     };
 
     const renderView = () => {
         switch (view) {
             case 'upload':
-                return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} existingDocument={documentInfo} />;
+                return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} existingDocument={documentInfo} isTestCreationMode={isCreatingTest} />;
             case 'studying':
                 return documentInfo && <StudyView document={documentInfo.file} documentText={documentInfo.text} onStartTest={handleStartTestCreation} onStartNew={handleStartNew} />;
             case 'testing':
@@ -61,7 +66,7 @@ export default function Home() {
             case 'results':
                 return <ResultsView results={results} onStartNew={handleStartNew} />;
             default:
-                return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} />;
+                return <UploadView onDocumentUploaded={handleDocumentUploaded} onTestGenerated={handleTestGenerated} isTestCreationMode={isCreatingTest} />;
         }
     }
 
