@@ -30,7 +30,7 @@ export const ai = genkit({
   plugins: [
     googleAI({
       // Dynamically provide the active API key by CALLING the function.
-      apiKey: getApiKey(),
+      apiKey: getApiKey,
     }),
     nextjs({}),
   ],
@@ -54,7 +54,7 @@ export async function runFlow<I, O>(
   } catch (e) {
     const error = e as GenkitError;
     
-    const isRateLimitError = error.status === 'UNAVAILABLE' && error.message.includes('429');
+    const isRateLimitError = error.status === 'RESOURCE_EXHAUSTED';
     const isInvalidKeyError = error.status === 'INVALID_ARGUMENT' && error.message.includes('API key not valid');
     const isOverloadedError = error.status === 'UNAVAILABLE' && (error.message.includes('503') || error.message.toLowerCase().includes('overloaded'));
 
@@ -82,3 +82,4 @@ export async function runFlow<I, O>(
     throw error;
   }
 }
+
