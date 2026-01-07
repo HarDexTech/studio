@@ -1,3 +1,4 @@
+
 import {genkit, GenkitError} from 'genkit';
 import {googleAI} from '@genkit-ai/google-genai';
 import nextjs from '@genkit-ai/next';
@@ -5,22 +6,31 @@ import {config} from 'dotenv';
 
 config();
 
-let activeApiKey = process.env.GEMINI_API_KEY_PRIMARY || process.env.GEMINI_API_KEY;
+// Let's keep track of which key is currently active.
+let currentKey: 'primary' | 'secondary' = 'primary';
+
+const getApiKey = () => {
+    if (currentKey === 'primary') {
+        return process.env.GEMINI_API_KEY_PRIMARY;
+    }
+    return process.env.GEMINI_API_KEY_SECONDARY;
+}
 
 const switchApiKey = () => {
-  if (process.env.GEMINI_API_KEY_SECONDARY && activeApiKey !== process.env.GEMINI_API_KEY_SECONDARY) {
+  // Only switch if we are on primary and a secondary key exists.
+  if (currentKey === 'primary' && process.env.GEMINI_API_KEY_SECONDARY) {
     console.log('Switching to secondary API key.');
-    activeApiKey = process.env.GEMINI_API_KEY_SECONDARY;
-    return true;
+    currentKey = 'secondary';
+    return true; // Indicates a switch was made
   }
-  return false;
+  return false; // No switch was possible
 };
 
 export const ai = genkit({
   plugins: [
     googleAI({
       // Dynamically provide the active API key.
-      apiKey: () => activeApiKey,
+      apiKey: getApiKey,
     }),
     nextjs({}),
   ],
@@ -36,6 +46,9 @@ export async function runFlow<I, O>(
   flow: (input: I) => Promise<O>,
   input: I
 ): Promise<O> {
+  // Always start with the primary key for a new flow run.
+  currentKey = 'primary';
+
   try {
     return await flow(input);
   } catch (e) {
@@ -56,10 +69,12 @@ export async function runFlow<I, O>(
       const switched = switchApiKey();
       if (switched) {
         // Retry the flow with the new key.
+        console.log('Retrying flow with secondary key.');
         return await flow(input);
       }
     }
     // If not a handled error or if switching failed, re-throw the original error.
+    console.error('Flow failed, and no fallback key was available or the error was not a key-related issue.');
     throw error;
   }
 }
