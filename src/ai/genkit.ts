@@ -5,7 +5,7 @@ import next from '@genkit-ai/next';
 export const ai = genkit({
   plugins: [
     googleAI(),
-    next(),
+    next({}),
   ],
   // The global model configuration.
   model: 'googleai/gemini-2.5-flash',

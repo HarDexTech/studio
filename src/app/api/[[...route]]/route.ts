@@ -2,12 +2,10 @@
 import { ai } from '@/ai/genkit';
 import { NextRequest } from 'next/server';
 
-export const config = {
-  api: {
-    bodyParser: {
-      sizeLimit: '10mb',
-    },
-  },
+export const maxDuration = 60; // Set timeout to 60 seconds
+
+export const bodyParser = {
+  sizeLimit: '10mb',
 };
 
 const handler = (req: NextRequest) =>
@@ -22,5 +20,3 @@ export const DELETE = handler;
 export const PATCH = handler;
 export const HEAD = handler;
 export const OPTIONS = handler;
-
-    
