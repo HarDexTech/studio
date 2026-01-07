@@ -188,7 +188,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     const backgroundGenerationStarted = useRef(false);
     const generationErrorToastId = useRef<string | null>(null);
     const [isAskAiDialogOpen, setIsAskAiDialogOpen] = useState(false);
-    const [rateLimitReached, setRateLimitReached] = useState(false);
+    const [rateLimitReached] = useState(false);
 
     const totalQuestionsToGenerate = settings.numberOfQuestions;
     const currentQuestion = questions[currentQuestionIndex];
@@ -206,7 +206,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
     // This effect contains the logic for a single timer tick.
     useEffect(() => {
         timerCallback.current = () => {
-            if (isLoading || isGenerating || isTimerPaused) {
+            if (isLoading || isTimerPaused) {
                 return;
             }
     
@@ -303,7 +303,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                     const isServiceUnavailable = errorMessage.includes('503') || errorMessage.toLowerCase().includes('overloaded');
 
                     if (isRateLimitError) {
-                        setRateLimitReached(true);
+                        
                         toast({
                             variant: 'destructive',
                             title: 'AI Rate Limit Reached',
@@ -577,7 +577,7 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
                  <div className="flex items-center gap-4">
                     {timeLeft !== null && (
                         <div className="flex items-center gap-2 text-lg font-semibold text-primary shrink-0">
-                            {isLoading || isGenerating || isTimerPaused ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
+                            {isLoading || isTimerPaused ? <Hourglass className="h-5 w-5 animate-spin" /> : <Timer className="h-5 w-5" />}
                             <span>{formatTime(timeLeft)}</span>
                         </div>
                     )}
@@ -687,3 +687,5 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
+
+    
