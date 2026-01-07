@@ -36,9 +36,9 @@ const explainQuestionFlow = ai.defineFlow(
     inputSchema: ExplainQuestionInputSchema,
     outputSchema: ExplainQuestionOutputSchema,
   },
-  async (input, {ai} = {}) => {
+  async (input, {ai}) => {
 
-    const prompt = (ai || (global as any).ai).definePrompt({
+    const prompt = ai.definePrompt({
         name: 'explainQuestionPrompt',
         input: {schema: ExplainQuestionInputSchema},
         output: {schema: ExplainQuestionOutputSchema},

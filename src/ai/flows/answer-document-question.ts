@@ -35,8 +35,8 @@ const answerDocumentQuestionFlow = ai.defineFlow(
     inputSchema: AnswerDocumentQuestionInputSchema,
     outputSchema: AnswerDocumentQuestionOutputSchema,
   },
-  async (input, {ai} = {}) => {
-    const prompt = (ai || (global as any).ai).definePrompt({
+  async (input, {ai}) => {
+    const prompt = ai.definePrompt({
         name: 'answerDocumentQuestionPrompt',
         input: {schema: AnswerDocumentQuestionInputSchema},
         output: {schema: AnswerDocumentQuestionOutputSchema},

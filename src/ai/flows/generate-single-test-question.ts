@@ -77,11 +77,11 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
     inputSchema: GenerateSingleTestQuestionInputSchema,
     outputSchema: GenerateSingleTestQuestionOutputSchema,
   },
-  async (input, {ai} = {}) => {
+  async (input, {ai}) => {
     const isStrict = input.questionSource === 'strict';
     const isAllTypes = input.questionType === 'all';
     
-    const prompt = (ai || (global as any).ai).definePrompt({
+    const prompt = ai.definePrompt({
         name: 'generateSingleTestQuestionPrompt',
         input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean(), isAllTypes: z.boolean() })},
         output: {schema: GenerateSingleTestQuestionOutputSchema},

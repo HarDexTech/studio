@@ -40,10 +40,10 @@ const validateUserAnswerFlow = ai.defineFlow(
     inputSchema: ValidateUserAnswerInputSchema,
     outputSchema: ValidateUserAnswerOutputSchema,
   },
-  async (input, {ai} = {}) => {
+  async (input, {ai}) => {
     const isStrict = input.questionSource === 'strict';
 
-    const prompt = (ai || (global as any).ai).definePrompt({
+    const prompt = ai.definePrompt({
         name: 'validateUserAnswerPrompt',
         input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
         output: {schema: ValidateUserAnswerOutputSchema},
