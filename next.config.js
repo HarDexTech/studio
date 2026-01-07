@@ -17,6 +17,13 @@ const nextConfig = {
       },
     ],
   },
+  // This is required to allow the Next.js dev server to accept requests from the
+  // cloud workstation's domain.
+  experimental: {
+    allowedDevOrigins: [
+      'https://6000-firebase-studio-1756627912806.cluster-ikslh4rdsnbqsvu5nw3v4dqjj2.cloudworkstations.dev',
+    ],
+  },
 };
 
 module.exports = nextConfig;
