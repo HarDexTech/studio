@@ -10,6 +10,7 @@
 
 import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
+import {googleAI} from '@genkit-ai/google-genai';
 
 const ExplainQuestionInputSchema = z.object({
   documentContent: z
@@ -29,11 +30,19 @@ export async function explainQuestion(input: ExplainQuestionInput): Promise<Expl
   return runFlow(explainQuestionFlow, input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'explainQuestionPrompt',
-  input: {schema: ExplainQuestionInputSchema},
-  output: {schema: ExplainQuestionOutputSchema},
-  prompt: `You are a helpful study assistant. Your task is to provide a clear and detailed explanation for a test question, based *only* on the provided "Document Content".
+const explainQuestionFlow = ai.defineFlow(
+  {
+    name: 'explainQuestionFlow',
+    inputSchema: ExplainQuestionInputSchema,
+    outputSchema: ExplainQuestionOutputSchema,
+  },
+  async (input, {ai} = {}) => {
+
+    const prompt = (ai || (global as any).ai).definePrompt({
+        name: 'explainQuestionPrompt',
+        input: {schema: ExplainQuestionInputSchema},
+        output: {schema: ExplainQuestionOutputSchema},
+        prompt: `You are a helpful study assistant. Your task is to provide a clear and detailed explanation for a test question, based *only* on the provided "Document Content".
 
 Your explanation should break down the question, explain the underlying concept, and show where in the document the correct answer can be found.
 
@@ -50,18 +59,9 @@ Correct Answer:
 
 Provide a detailed explanation now.
 `,
-});
+    });
 
-const explainQuestionFlow = ai.defineFlow(
-  {
-    name: 'explainQuestionFlow',
-    inputSchema: ExplainQuestionInputSchema,
-    outputSchema: ExplainQuestionOutputSchema,
-  },
-  async input => {
     const {output} = await prompt(input);
     return output!;
   }
 );
-
-    

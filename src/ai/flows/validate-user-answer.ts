@@ -11,6 +11,7 @@
 
 import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
+import {googleAI} from '@genkit-ai/google-genai';
 
 const ValidateUserAnswerInputSchema = z.object({
   documentContent: z
@@ -33,11 +34,20 @@ export async function validateUserAnswer(input: ValidateUserAnswerInput): Promis
   return runFlow(validateUserAnswerFlow, input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'validateUserAnswerPrompt',
-  input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
-  output: {schema: ValidateUserAnswerOutputSchema},
-  prompt: `You are an expert educator and evaluator. Your task is to validate a student's answer to a question based on the provided Study Document Content.
+const validateUserAnswerFlow = ai.defineFlow(
+  {
+    name: 'validateUserAnswerFlow',
+    inputSchema: ValidateUserAnswerInputSchema,
+    outputSchema: ValidateUserAnswerOutputSchema,
+  },
+  async (input, {ai} = {}) => {
+    const isStrict = input.questionSource === 'strict';
+
+    const prompt = (ai || (global as any).ai).definePrompt({
+        name: 'validateUserAnswerPrompt',
+        input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
+        output: {schema: ValidateUserAnswerOutputSchema},
+        prompt: `You are an expert educator and evaluator. Your task is to validate a student's answer to a question based on the provided Study Document Content.
 
 This validation is ONLY for 'fill-in-the-blank' or 'theory' (open-ended) questions. 'Multiple choice' and 'true/false' are handled elsewhere.
 
@@ -84,16 +94,8 @@ Common Instructions:
     *   Keep feedback brief and to the point.
 2.  **Final Check**: Your evaluation must be consistent with the selected mode (Strict or Formed). If the user provided no answer (an empty string), they are incorrect.
 `,
-});
+    });
 
-const validateUserAnswerFlow = ai.defineFlow(
-  {
-    name: 'validateUserAnswerFlow',
-    inputSchema: ValidateUserAnswerInputSchema,
-    outputSchema: ValidateUserAnswerOutputSchema,
-  },
-  async input => {
-    const isStrict = input.questionSource === 'strict';
     const {output} = await prompt({...input, isStrict});
     return output!;
   }

@@ -10,6 +10,7 @@
 
 import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
+import {googleAI} from '@genkit-ai/google-genai';
 
 const GenerateSingleTestQuestionInputSchema = z.object({
   documentContent: z
@@ -70,11 +71,21 @@ export async function generateSingleTestQuestion(input: GenerateSingleTestQuesti
   return result;
 }
 
-const prompt = ai.definePrompt({
-  name: 'generateSingleTestQuestionPrompt',
-  input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean(), isAllTypes: z.boolean() })},
-  output: {schema: GenerateSingleTestQuestionOutputSchema},
-  prompt: `You are an expert test generator that creates one high-quality test question from an uploaded document.
+const generateSingleTestQuestionFlow = ai.defineFlow(
+  {
+    name: 'generateSingleTestQuestionFlow',
+    inputSchema: GenerateSingleTestQuestionInputSchema,
+    outputSchema: GenerateSingleTestQuestionOutputSchema,
+  },
+  async (input, {ai} = {}) => {
+    const isStrict = input.questionSource === 'strict';
+    const isAllTypes = input.questionType === 'all';
+    
+    const prompt = (ai || (global as any).ai).definePrompt({
+        name: 'generateSingleTestQuestionPrompt',
+        input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean(), isAllTypes: z.boolean() })},
+        output: {schema: GenerateSingleTestQuestionOutputSchema},
+        prompt: `You are an expert test generator that creates one high-quality test question from an uploaded document.
 
 Your main instruction is to generate a single question of the type specified in 'questionType'.
 {{#if isAllTypes}}
@@ -116,17 +127,8 @@ Document Content:
 
 Generate one unique question now.
 `,
-});
-
-const generateSingleTestQuestionFlow = ai.defineFlow(
-  {
-    name: 'generateSingleTestQuestionFlow',
-    inputSchema: GenerateSingleTestQuestionInputSchema,
-    outputSchema: GenerateSingleTestQuestionOutputSchema,
-  },
-  async input => {
-    const isStrict = input.questionSource === 'strict';
-    const isAllTypes = input.questionType === 'all';
+    });
+    
     const {output} = await prompt({...input, isStrict, isAllTypes});
     return output!;
   }
