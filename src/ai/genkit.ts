@@ -9,11 +9,12 @@ config();
 export const ai = genkit({
   plugins: [
     nextjs({}),
+    googleAI(),
   ],
   // The global model configuration.
-  model: 'googleai/gemini-2.5-flash',
+  model: 'gemini-2.5-flash',
   // The global model configuration for streaming requests.
-  streamModel: 'googleai/gemini-2.5-flash',
+  streamModel: 'gemini-2.5-flash',
 });
 
 // A wrapper for flow execution that includes API key fallback logic.
