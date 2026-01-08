@@ -28,18 +28,11 @@ export async function answerDocumentQuestion(input: AnswerDocumentQuestionInput)
   return runFlow(answerDocumentQuestionFlow, input);
 }
 
-const answerDocumentQuestionFlow = ai.defineFlow(
-  {
-    name: 'answerDocumentQuestionFlow',
-    inputSchema: AnswerDocumentQuestionInputSchema,
-    outputSchema: AnswerDocumentQuestionOutputSchema,
-  },
-  async (input) => {
-    const prompt = ai.definePrompt({
-        name: 'answerDocumentQuestionPrompt',
-        input: {schema: AnswerDocumentQuestionInputSchema},
-        output: {schema: AnswerDocumentQuestionOutputSchema},
-        prompt: `You are a helpful study assistant. Your task is to answer the user's question based *only* on the provided "Document Content". Do not use any external knowledge.
+const answerDocumentQuestionPrompt = ai.definePrompt({
+    name: 'answerDocumentQuestionPrompt',
+    input: {schema: AnswerDocumentQuestionInputSchema},
+    output: {schema: AnswerDocumentQuestionOutputSchema},
+    prompt: `You are a helpful study assistant. Your task is to answer the user's question based *only* on the provided "Document Content". Do not use any external knowledge.
 
 If the answer is not found in the document, you MUST state that clearly.
 
@@ -53,9 +46,16 @@ User's Question:
 
 Provide your answer now.
 `,
-    });
+});
 
-    const {output} = await prompt(input);
+const answerDocumentQuestionFlow = ai.defineFlow(
+  {
+    name: 'answerDocumentQuestionFlow',
+    inputSchema: AnswerDocumentQuestionInputSchema,
+    outputSchema: AnswerDocumentQuestionOutputSchema,
+  },
+  async (input) => {
+    const {output} = await answerDocumentQuestionPrompt(input);
     return output!;
   }
 );

@@ -33,20 +33,11 @@ export async function validateUserAnswer(input: ValidateUserAnswerInput): Promis
   return runFlow(validateUserAnswerFlow, input);
 }
 
-const validateUserAnswerFlow = ai.defineFlow(
-  {
-    name: 'validateUserAnswerFlow',
-    inputSchema: ValidateUserAnswerInputSchema,
-    outputSchema: ValidateUserAnswerOutputSchema,
-  },
-  async (input) => {
-    const isStrict = input.questionSource === 'strict';
-
-    const prompt = ai.definePrompt({
-        name: 'validateUserAnswerPrompt',
-        input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
-        output: {schema: ValidateUserAnswerOutputSchema},
-        prompt: `You are an expert educator and evaluator. Your task is to validate a student's answer to a question based on the provided Study Document Content.
+const validateUserAnswerPrompt = ai.definePrompt({
+    name: 'validateUserAnswerPrompt',
+    input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
+    output: {schema: ValidateUserAnswerOutputSchema},
+    prompt: `You are an expert educator and evaluator. Your task is to validate a student's answer to a question based on the provided Study Document Content.
 
 This validation is ONLY for 'fill-in-the-blank' or 'theory' (open-ended) questions. 'Multiple choice' and 'true/false' are handled elsewhere.
 
@@ -93,9 +84,18 @@ Common Instructions:
     *   Keep feedback brief and to the point.
 2.  **Final Check**: Your evaluation must be consistent with the selected mode (Strict or Formed). If the user provided no answer (an empty string), they are incorrect.
 `,
-    });
+});
 
-    const {output} = await prompt({...input, isStrict});
+const validateUserAnswerFlow = ai.defineFlow(
+  {
+    name: 'validateUserAnswerFlow',
+    inputSchema: ValidateUserAnswerInputSchema,
+    outputSchema: ValidateUserAnswerOutputSchema,
+  },
+  async (input) => {
+    const isStrict = input.questionSource === 'strict';
+
+    const {output} = await validateUserAnswerPrompt({...input, isStrict});
     return output!;
   }
 );

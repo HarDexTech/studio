@@ -6,8 +6,6 @@ import {config} from 'dotenv';
 
 config();
 
-// We do not register the plugins globally here. Instead, we will pass them
-// explicitly in the runFlow function to manage the fallback logic.
 export const ai = genkit({
   plugins: [
     nextjs({}),
@@ -35,7 +33,6 @@ export async function runFlow<I, O>(
     const error = e as GenkitError;
     console.warn(`Flow failed with primary key: ${error.message}`);
     
-    // Check for specific, recoverable errors to justify a retry.
     const isAuthError = error.status === 'INVALID_ARGUMENT'; // 400 Bad Request (Invalid Key)
     const isRateLimitError = error.status === 'RESOURCE_EXHAUSTED'; // 429 Rate Limit
     const isServiceUnavailable = error.status === 'UNAVAILABLE'; // 503 Service Unavailable

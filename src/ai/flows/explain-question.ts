@@ -29,19 +29,11 @@ export async function explainQuestion(input: ExplainQuestionInput): Promise<Expl
   return runFlow(explainQuestionFlow, input);
 }
 
-const explainQuestionFlow = ai.defineFlow(
-  {
-    name: 'explainQuestionFlow',
-    inputSchema: ExplainQuestionInputSchema,
-    outputSchema: ExplainQuestionOutputSchema,
-  },
-  async (input) => {
-
-    const prompt = ai.definePrompt({
-        name: 'explainQuestionPrompt',
-        input: {schema: ExplainQuestionInputSchema},
-        output: {schema: ExplainQuestionOutputSchema},
-        prompt: `You are a helpful study assistant. Your task is to provide a clear and detailed explanation for a test question, based *only* on the provided "Document Content".
+const explainQuestionPrompt = ai.definePrompt({
+    name: 'explainQuestionPrompt',
+    input: {schema: ExplainQuestionInputSchema},
+    output: {schema: ExplainQuestionOutputSchema},
+    prompt: `You are a helpful study assistant. Your task is to provide a clear and detailed explanation for a test question, based *only* on the provided "Document Content".
 
 Your explanation should break down the question, explain the underlying concept, and show where in the document the correct answer can be found.
 
@@ -58,9 +50,16 @@ Correct Answer:
 
 Provide a detailed explanation now.
 `,
-    });
+});
 
-    const {output} = await prompt(input);
+const explainQuestionFlow = ai.defineFlow(
+  {
+    name: 'explainQuestionFlow',
+    inputSchema: ExplainQuestionInputSchema,
+    outputSchema: ExplainQuestionOutputSchema,
+  },
+  async (input) => {
+    const {output} = await explainQuestionPrompt(input);
     return output!;
   }
 );
