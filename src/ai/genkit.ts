@@ -1,20 +1,15 @@
 
-import {genkit, GenkitError} from 'genkit';
+import {genkit, GenkitError, type Flow} from 'genkit';
 import {googleAI} from '@genkit-ai/google-genai';
 import nextjs from '@genkit-ai/next';
 import {config} from 'dotenv';
 
 config();
 
-// Define two separate AI plugin instances, one for each key.
-const primaryAI = googleAI({ apiKey: process.env.GEMINI_API_KEY_PRIMARY });
-const secondaryAI = googleAI({ apiKey: process.env.GEMINI_API_KEY_SECONDARY });
-
+// We do not register the plugins globally here. Instead, we will pass them
+// explicitly in the runFlow function to manage the fallback logic.
 export const ai = genkit({
   plugins: [
-    // We only register the primary AI instance globally for Genkit's internal use.
-    // The fallback logic will explicitly use the secondaryAI instance.
-    primaryAI,
     nextjs({}),
   ],
   // The global model configuration.
@@ -23,16 +18,19 @@ export const ai = genkit({
   streamModel: 'googleai/gemini-2.5-flash',
 });
 
-
 // A wrapper for flow execution that includes API key fallback logic.
 export async function runFlow<I, O>(
-  flow: (input: I, options: {ai: typeof primaryAI}) => Promise<O>,
+  flow: Flow<I, O>,
   input: I
 ): Promise<O> {
+  // Define two separate AI plugin instances, one for each key.
+  const primaryAI = googleAI({ apiKey: process.env.GEMINI_API_KEY_PRIMARY });
+  const secondaryAI = googleAI({ apiKey: process.env.GEMINI_API_KEY_SECONDARY });
+  
   try {
     // First, try with the primary API key.
     console.log('Attempting flow with primary API key...');
-    return await flow(input, {ai: primaryAI});
+    return await flow(input, {plugins: [primaryAI]});
   } catch (e) {
     const error = e as GenkitError;
     console.warn(`Flow failed with primary key: ${error.message}`);
@@ -46,7 +44,7 @@ export async function runFlow<I, O>(
       console.log('Switching to secondary API key...');
       try {
           // Retry the flow, explicitly passing the secondary AI instance.
-          return await flow(input, {ai: secondaryAI});
+          return await flow(input, {plugins: [secondaryAI]});
       } catch (e2) {
           const secondaryError = e2 as GenkitError;
           console.error(`Flow failed with secondary key as well: ${secondaryError.message}`);

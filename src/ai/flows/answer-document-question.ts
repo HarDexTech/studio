@@ -10,7 +10,6 @@
 
 import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
 
 const AnswerDocumentQuestionInputSchema = z.object({
   documentContent: z
@@ -35,7 +34,7 @@ const answerDocumentQuestionFlow = ai.defineFlow(
     inputSchema: AnswerDocumentQuestionInputSchema,
     outputSchema: AnswerDocumentQuestionOutputSchema,
   },
-  async (input, {ai}) => {
+  async (input) => {
     const prompt = ai.definePrompt({
         name: 'answerDocumentQuestionPrompt',
         input: {schema: AnswerDocumentQuestionInputSchema},

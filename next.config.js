@@ -17,6 +17,12 @@ const nextConfig = {
       },
     ],
   },
+  experimental: {
+    // This is required to allow requests from the development environment's preview URL.
+    allowedDevOrigins: [
+      'https://*.cloudworkstations.dev',
+    ],
+  }
 };
 
 module.exports = nextConfig;

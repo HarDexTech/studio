@@ -11,7 +11,6 @@
 
 import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
 
 const ValidateUserAnswerInputSchema = z.object({
   documentContent: z
@@ -40,7 +39,7 @@ const validateUserAnswerFlow = ai.defineFlow(
     inputSchema: ValidateUserAnswerInputSchema,
     outputSchema: ValidateUserAnswerOutputSchema,
   },
-  async (input, {ai}) => {
+  async (input) => {
     const isStrict = input.questionSource === 'strict';
 
     const prompt = ai.definePrompt({

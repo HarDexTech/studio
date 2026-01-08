@@ -10,7 +10,6 @@
 
 import {ai, runFlow} from '@/ai/genkit';
 import {z} from 'genkit';
-import {googleAI} from '@genkit-ai/google-genai';
 
 const GenerateSingleTestQuestionInputSchema = z.object({
   documentContent: z
@@ -77,7 +76,7 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
     inputSchema: GenerateSingleTestQuestionInputSchema,
     outputSchema: GenerateSingleTestQuestionOutputSchema,
   },
-  async (input, {ai}) => {
+  async (input) => {
     const isStrict = input.questionSource === 'strict';
     const isAllTypes = input.questionType === 'all';
     
