@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const ExplainQuestionInputSchema = z.object({
   documentContent: z
@@ -27,6 +28,7 @@ export type ExplainQuestionOutput = z.infer<typeof ExplainQuestionOutputSchema>;
 
 const explainQuestionPrompt = ai.definePrompt({
     name: 'explainQuestionPrompt',
+    model: googleAI('gemini-1.5-pro-latest'),
     input: {schema: ExplainQuestionInputSchema},
     output: {schema: ExplainQuestionOutputSchema},
     prompt: `You are a helpful study assistant. Your task is to provide a clear and detailed explanation for a test question, based *only* on the provided "Document Content".

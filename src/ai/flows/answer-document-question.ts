@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const AnswerDocumentQuestionInputSchema = z.object({
   documentContent: z
@@ -26,6 +27,7 @@ export type AnswerDocumentQuestionOutput = z.infer<typeof AnswerDocumentQuestion
 
 const answerDocumentQuestionPrompt = ai.definePrompt({
     name: 'answerDocumentQuestionPrompt',
+    model: googleAI('gemini-1.5-pro-latest'),
     input: {schema: AnswerDocumentQuestionInputSchema},
     output: {schema: AnswerDocumentQuestionOutputSchema},
     prompt: `You are a helpful study assistant. Your task is to answer the user's question based *only* on the provided "Document Content". Do not use any external knowledge.

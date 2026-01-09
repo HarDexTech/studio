@@ -11,6 +11,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const ValidateUserAnswerInputSchema = z.object({
   documentContent: z
@@ -31,6 +32,7 @@ export type ValidateUserAnswerOutput = z.infer<typeof ValidateUserAnswerOutputSc
 
 const validateUserAnswerPrompt = ai.definePrompt({
     name: 'validateUserAnswerPrompt',
+    model: googleAI('gemini-1.5-pro-latest'),
     input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
     output: {schema: ValidateUserAnswerOutputSchema},
     prompt: `You are an expert educator and evaluator. Your task is to validate a student's answer to a question based on the provided Study Document Content.

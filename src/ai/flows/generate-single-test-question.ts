@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 
 const GenerateSingleTestQuestionInputSchema = z.object({
   documentContent: z
@@ -60,6 +61,7 @@ export type GenerateSingleTestQuestionOutput = z.infer<typeof GenerateSingleTest
 
 const generateSingleTestQuestionPrompt = ai.definePrompt({
     name: 'generateSingleTestQuestionPrompt',
+    model: googleAI('gemini-1.5-pro-latest'),
     input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean(), isAllTypes: z.boolean() })},
     output: {schema: GenerateSingleTestQuestionOutputSchema},
     prompt: `You are an expert test generator that creates one high-quality test question from an uploaded document.
