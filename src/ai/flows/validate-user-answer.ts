@@ -80,7 +80,6 @@ Common Instructions:
     *   Keep feedback brief and to the point.
 2.  **Final Check**: Your evaluation must be consistent with the selected mode (Strict or Formed). If the user provided no answer (an empty string), they are incorrect.
 `,
-    model: 'googleai/gemini-2.5-flash',
 });
 
 const validateUserAnswerFlow = ai.defineFlow(
@@ -92,7 +91,7 @@ const validateUserAnswerFlow = ai.defineFlow(
   async (input) => {
     const isStrict = input.questionSource === 'strict';
 
-    const {output} = await validateUserAnswerPrompt({...input, isStrict});
+    const {output} = await validateUserAnswerPrompt({...input, isStrict}, {model: 'googleai/gemini-2.5-flash'});
     return output!;
   }
 );

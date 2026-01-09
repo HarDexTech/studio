@@ -42,7 +42,6 @@ User's Question:
 
 Provide your answer now.
 `,
-    model: 'googleai/gemini-2.5-flash',
 });
 
 const answerDocumentQuestionFlow = ai.defineFlow(
@@ -52,7 +51,7 @@ const answerDocumentQuestionFlow = ai.defineFlow(
     outputSchema: AnswerDocumentQuestionOutputSchema,
   },
   async (input) => {
-    const {output} = await answerDocumentQuestionPrompt(input);
+    const {output} = await answerDocumentQuestionPrompt(input, {model: 'googleai/gemini-2.5-flash'});
     return output!;
   }
 );

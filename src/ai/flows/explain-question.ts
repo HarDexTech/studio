@@ -46,7 +46,6 @@ Correct Answer:
 
 Provide a detailed explanation now.
 `,
-    model: 'googleai/gemini-2.5-flash',
 });
 
 const explainQuestionFlow = ai.defineFlow(
@@ -56,7 +55,7 @@ const explainQuestionFlow = ai.defineFlow(
     outputSchema: ExplainQuestionOutputSchema,
   },
   async (input) => {
-    const {output} = await explainQuestionPrompt(input);
+    const {output} = await explainQuestionPrompt(input, {model: 'googleai/gemini-2.5-flash'});
     return output!;
   }
 );
