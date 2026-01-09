@@ -11,10 +11,6 @@ export const ai = genkit({
     nextjs({}),
     googleAI(),
   ],
-  // The global model configuration.
-  model: 'gemini-2.5-flash',
-  // The global model configuration for streaming requests.
-  streamModel: 'gemini-2.5-flash',
 });
 
 // A wrapper for flow execution that includes API key fallback logic.
@@ -22,6 +18,8 @@ export async function runFlow<I, O>(
   flow: Flow<I, O>,
   input: I
 ): Promise<O> {
+  const model = googleAI('gemini-2.5-flash');
+
   // Define two separate AI plugin instances, one for each key.
   const primaryAI = googleAI({ apiKey: process.env.GEMINI_API_KEY_PRIMARY });
   const secondaryAI = googleAI({ apiKey: process.env.GEMINI_API_KEY_SECONDARY });
@@ -29,7 +27,7 @@ export async function runFlow<I, O>(
   try {
     // First, try with the primary API key.
     console.log('Attempting flow with primary API key...');
-    return await flow(input, {plugins: [primaryAI]});
+    return await flow(input, {plugins: [primaryAI], model});
   } catch (e) {
     const error = e as GenkitError;
     console.warn(`Flow failed with primary key: ${error.message}`);
@@ -42,7 +40,7 @@ export async function runFlow<I, O>(
       console.log('Switching to secondary API key...');
       try {
           // Retry the flow, explicitly passing the secondary AI instance.
-          return await flow(input, {plugins: [secondaryAI]});
+          return await flow(input, {plugins: [secondaryAI], model});
       } catch (e2) {
           const secondaryError = e2 as GenkitError;
           console.error(`Flow failed with secondary key as well: ${secondaryError.message}`);
