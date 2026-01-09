@@ -1,3 +1,4 @@
+import { createApiHandler } from '@genkit-ai/next';
 import { ai } from '@/ai/genkit';
 import { NextRequest } from 'next/server';
 
@@ -7,10 +8,11 @@ export const bodyParser = {
   sizeLimit: '10mb',
 };
 
-const handler = (req: NextRequest) =>
-  ai.handleRequest(req, {
-    path: req.nextUrl.pathname.replace('/api', ''),
-  });
+const handler = createApiHandler({
+  ai,
+  // path: req.nextUrl.pathname.replace('/api', ''),
+});
+
 
 export const GET = handler;
 export const POST = handler;
