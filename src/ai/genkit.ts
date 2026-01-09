@@ -1,7 +1,6 @@
 
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/google-genai';
-import {nextjs} from '@genkit-ai/next';
 import {config} from 'dotenv';
 
 config();
@@ -21,7 +20,6 @@ if (apiKeys.length === 0) {
 
 export const ai = genkit({
   plugins: [
-    nextjs(),
     googleAI({
       apiKey: apiKeys,
     }),
