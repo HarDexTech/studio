@@ -51,7 +51,7 @@ const answerDocumentQuestionFlow = ai.defineFlow(
     outputSchema: AnswerDocumentQuestionOutputSchema,
   },
   async (input) => {
-    const {output} = await answerDocumentQuestionPrompt(input, {model: 'googleai/gemini-1.5-pro-latest'});
+    const {output} = await answerDocumentQuestionPrompt(input);
     return output!;
   }
 );

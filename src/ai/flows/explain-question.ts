@@ -55,7 +55,7 @@ const explainQuestionFlow = ai.defineFlow(
     outputSchema: ExplainQuestionOutputSchema,
   },
   async (input) => {
-    const {output} = await explainQuestionPrompt(input, {model: 'googleai/gemini-1.5-pro-latest'});
+    const {output} = await explainQuestionPrompt(input);
     return output!;
   }
 );

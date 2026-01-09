@@ -116,7 +116,7 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
     const isStrict = input.questionSource === 'strict';
     const isAllTypes = input.questionType === 'all';
     
-    const {output} = await generateSingleTestQuestionPrompt({...input, isStrict, isAllTypes}, {model: 'googleai/gemini-1.5-pro-latest'});
+    const {output} = await generateSingleTestQuestionPrompt({...input, isStrict, isAllTypes});
     return output!;
   }
 );
