@@ -5,23 +5,18 @@ import {config} from 'dotenv';
 
 config();
 
-const primaryApiKey = process.env.GEMINI_API_KEY_PRIMARY;
-const secondaryApiKey = process.env.GEMINI_API_KEY_SECONDARY;
+const apiKey = process.env.GEMINI_API_KEY;
 
-const apiKeys = [primaryApiKey, secondaryApiKey].filter(
-  (k): k is string => !!k
-);
-
-if (apiKeys.length === 0) {
+if (!apiKey) {
   console.warn(
-    'Neither GEMINI_API_KEY_PRIMARY nor GEMINI_API_KEY_SECONDARY is set. AI features may not work.'
+    'GEMINI_API_KEY is not set. AI features may not work.'
   );
 }
 
 export const ai = genkit({
   plugins: [
     googleAI({
-      apiKey: apiKeys,
+      apiKey: apiKey,
     }),
   ],
 });
