@@ -8,8 +8,9 @@
  * - GenerateSingleTestQuestionOutput - The return type for the function.
  */
 
-import {ai, runFlow} from '@/ai/genkit';
+import {primaryAI, secondaryAI, isRetryableError} from '@/ai/genkit';
 import {z} from 'genkit';
+import type {GenkitError} from 'genkit';
 
 const GenerateSingleTestQuestionInputSchema = z.object({
   documentContent: z
@@ -58,19 +59,7 @@ const GenerateSingleTestQuestionOutputSchema = z.union([
 ]);
 export type GenerateSingleTestQuestionOutput = z.infer<typeof GenerateSingleTestQuestionOutputSchema>;
 
-export async function generateSingleTestQuestion(input: GenerateSingleTestQuestionInput): Promise<GenerateSingleTestQuestionOutput> {
-  const result = await runFlow(generateSingleTestQuestionFlow, input);
-  // Manually add the type back in for the non-"all" cases.
-  if (input.questionType !== 'all') {
-    return {
-        type: input.questionType,
-        ...result,
-    }
-  }
-  return result;
-}
-
-const generateSingleTestQuestionPrompt = ai.definePrompt({
+const generateSingleTestQuestionPrompt = primaryAI.definePrompt({
     name: 'generateSingleTestQuestionPrompt',
     input: {schema: GenerateSingleTestQuestionInputSchema.extend({ isStrict: z.boolean(), isAllTypes: z.boolean() })},
     output: {schema: GenerateSingleTestQuestionOutputSchema},
@@ -119,7 +108,7 @@ Generate one unique question now.
     model: 'gemini-2.5-flash',
 });
 
-const generateSingleTestQuestionFlow = ai.defineFlow(
+const generateSingleTestQuestionFlow = primaryAI.defineFlow(
   {
     name: 'generateSingleTestQuestionFlow',
     inputSchema: GenerateSingleTestQuestionInputSchema,
@@ -133,3 +122,45 @@ const generateSingleTestQuestionFlow = ai.defineFlow(
     return output!;
   }
 );
+
+
+export async function generateSingleTestQuestion(input: GenerateSingleTestQuestionInput): Promise<GenerateSingleTestQuestionOutput> {
+  let result: GenerateSingleTestQuestionOutput;
+  try {
+    console.log('Attempting flow with primary API key...');
+    result = await generateSingleTestQuestionFlow(input);
+  } catch (e) {
+    const error = e as GenkitError;
+    console.warn(`Flow failed with primary key: ${error.message}`);
+    
+    if (isRetryableError(error) && process.env.GEMINI_API_KEY_SECONDARY) {
+      console.log('Switching to secondary API key...');
+      try {
+          const isStrict = input.questionSource === 'strict';
+          const isAllTypes = input.questionType === 'all';
+          const {output} = await secondaryAI.run(generateSingleTestQuestionPrompt, {...input, isStrict, isAllTypes});
+          result = output!;
+      } catch (e2) {
+          const secondaryError = e2 as GenkitError;
+          console.error(`Flow failed with secondary key as well: ${secondaryError.message}`);
+          throw secondaryError;
+      }
+    } else {
+      if (!process.env.GEMINI_API_KEY_SECONDARY) {
+          console.error('Primary key failed and no secondary key is configured.');
+      } else {
+        console.error('Flow failed with unrecoverable error:', error.message);
+      }
+      throw error;
+    }
+  }
+
+  // Manually add the type back in for the non-"all" cases.
+  if (input.questionType !== 'all' && result) {
+    return {
+        type: input.questionType,
+        ...result,
+    }
+  }
+  return result;
+}

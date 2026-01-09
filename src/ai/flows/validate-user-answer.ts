@@ -9,8 +9,9 @@
  * - ValidateUserAnswerOutput - The return type for the validateUserAnswer function.
  */
 
-import {ai, runFlow} from '@/ai/genkit';
+import {primaryAI, secondaryAI, isRetryableError} from '@/ai/genkit';
 import {z} from 'genkit';
+import type {GenkitError} from 'genkit';
 
 const ValidateUserAnswerInputSchema = z.object({
   documentContent: z
@@ -29,11 +30,7 @@ const ValidateUserAnswerOutputSchema = z.object({
 });
 export type ValidateUserAnswerOutput = z.infer<typeof ValidateUserAnswerOutputSchema>;
 
-export async function validateUserAnswer(input: ValidateUserAnswerInput): Promise<ValidateUserAnswerOutput> {
-  return runFlow(validateUserAnswerFlow, input);
-}
-
-const validateUserAnswerPrompt = ai.definePrompt({
+const validateUserAnswerPrompt = primaryAI.definePrompt({
     name: 'validateUserAnswerPrompt',
     input: {schema: ValidateUserAnswerInputSchema.extend({ isStrict: z.boolean() })},
     output: {schema: ValidateUserAnswerOutputSchema},
@@ -87,7 +84,7 @@ Common Instructions:
     model: 'gemini-2.5-flash',
 });
 
-const validateUserAnswerFlow = ai.defineFlow(
+const validateUserAnswerFlow = primaryAI.defineFlow(
   {
     name: 'validateUserAnswerFlow',
     inputSchema: ValidateUserAnswerInputSchema,
@@ -100,3 +97,34 @@ const validateUserAnswerFlow = ai.defineFlow(
     return output!;
   }
 );
+
+
+export async function validateUserAnswer(input: ValidateUserAnswerInput): Promise<ValidateUserAnswerOutput> {
+  try {
+    console.log('Attempting flow with primary API key...');
+    return await validateUserAnswerFlow(input);
+  } catch (e) {
+    const error = e as GenkitError;
+    console.warn(`Flow failed with primary key: ${error.message}`);
+    
+    if (isRetryableError(error) && process.env.GEMINI_API_KEY_SECONDARY) {
+      console.log('Switching to secondary API key...');
+      try {
+          const isStrict = input.questionSource === 'strict';
+          const {output} = await secondaryAI.run(validateUserAnswerPrompt, {...input, isStrict});
+          return output!;
+      } catch (e2) {
+          const secondaryError = e2 as GenkitError;
+          console.error(`Flow failed with secondary key as well: ${secondaryError.message}`);
+          throw secondaryError;
+      }
+    } else {
+      if (!process.env.GEMINI_API_KEY_SECONDARY) {
+          console.error('Primary key failed and no secondary key is configured.');
+      } else {
+        console.error('Flow failed with unrecoverable error:', error.message);
+      }
+      throw error;
+    }
+  }
+}
