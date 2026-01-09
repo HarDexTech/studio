@@ -1,6 +1,5 @@
-import { createApiHandler } from '@genkit-ai/next';
+import createApiHandler from '@genkit-ai/next';
 import { ai } from '@/ai/genkit';
-import { NextRequest } from 'next/server';
 
 export const maxDuration = 60; // Set timeout to 60 seconds
 
@@ -11,7 +10,6 @@ export const bodyParser = {
 const handler = createApiHandler({
   ai,
 });
-
 
 export const GET = handler;
 export const POST = handler;

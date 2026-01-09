@@ -679,5 +679,3 @@ export function TestView({ initialQuestions, documentInfo, settings, onTestFinis
         </div>
     );
 }
-
-    
