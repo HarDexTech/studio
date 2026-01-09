@@ -91,7 +91,7 @@ const validateUserAnswerFlow = ai.defineFlow(
   async (input) => {
     const isStrict = input.questionSource === 'strict';
 
-    const {output} = await validateUserAnswerPrompt({...input, isStrict}, {model: 'googleai/gemini-1.5-flash'});
+    const {output} = await validateUserAnswerPrompt({...input, isStrict}, {model: 'googleai/gemini-1.5-pro-latest'});
     return output!;
   }
 );
