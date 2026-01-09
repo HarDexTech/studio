@@ -20,5 +20,4 @@ export const ai = genkit({
     // The googleAI plugin is initialized with a single API key.
     googleAI({apiKey: primaryApiKey}),
   ],
-  enableTracingAndMetrics: true,
 });
