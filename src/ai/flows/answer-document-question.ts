@@ -46,6 +46,7 @@ User's Question:
 
 Provide your answer now.
 `,
+    model: 'gemini-2.5-flash',
 });
 
 const answerDocumentQuestionFlow = ai.defineFlow(

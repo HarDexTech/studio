@@ -84,6 +84,7 @@ Common Instructions:
     *   Keep feedback brief and to the point.
 2.  **Final Check**: Your evaluation must be consistent with the selected mode (Strict or Formed). If the user provided no answer (an empty string), they are incorrect.
 `,
+    model: 'gemini-2.5-flash',
 });
 
 const validateUserAnswerFlow = ai.defineFlow(
