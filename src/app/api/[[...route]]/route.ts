@@ -10,7 +10,6 @@ export const bodyParser = {
 
 const handler = createApiHandler({
   ai,
-  // path: req.nextUrl.pathname.replace('/api', ''),
 });
 
 
