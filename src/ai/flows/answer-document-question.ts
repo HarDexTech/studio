@@ -8,9 +8,8 @@
  * - AnswerDocumentQuestionOutput - The return type for the function.
  */
 
-import {primaryAI, secondaryAI, isRetryableError} from '@/ai/genkit';
+import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import type {GenkitError} from 'genkit';
 
 const AnswerDocumentQuestionInputSchema = z.object({
   documentContent: z
@@ -25,7 +24,7 @@ const AnswerDocumentQuestionOutputSchema = z.object({
 });
 export type AnswerDocumentQuestionOutput = z.infer<typeof AnswerDocumentQuestionOutputSchema>;
 
-const answerDocumentQuestionPrompt = primaryAI.definePrompt({
+const answerDocumentQuestionPrompt = ai.definePrompt({
     name: 'answerDocumentQuestionPrompt',
     input: {schema: AnswerDocumentQuestionInputSchema},
     output: {schema: AnswerDocumentQuestionOutputSchema},
@@ -46,7 +45,7 @@ Provide your answer now.
     model: 'gemini-2.5-flash',
 });
 
-const answerDocumentQuestionFlow = primaryAI.defineFlow(
+const answerDocumentQuestionFlow = ai.defineFlow(
   {
     name: 'answerDocumentQuestionFlow',
     inputSchema: AnswerDocumentQuestionInputSchema,
@@ -60,31 +59,5 @@ const answerDocumentQuestionFlow = primaryAI.defineFlow(
 
 
 export async function answerDocumentQuestion(input: AnswerDocumentQuestionInput): Promise<AnswerDocumentQuestionOutput> {
-  try {
-    console.log('Attempting flow with primary API key...');
     return await answerDocumentQuestionFlow(input);
-  } catch (e) {
-    const error = e as GenkitError;
-    console.warn(`Flow failed with primary key: ${error.message}`);
-    
-    if (isRetryableError(error) && process.env.GEMINI_API_KEY_SECONDARY) {
-      console.log('Switching to secondary API key...');
-      try {
-          // Manually run the prompt with the secondary AI instance
-          const {output} = await secondaryAI.run(answerDocumentQuestionPrompt, input);
-          return output!;
-      } catch (e2) {
-          const secondaryError = e2 as GenkitError;
-          console.error(`Flow failed with secondary key as well: ${secondaryError.message}`);
-          throw secondaryError;
-      }
-    } else {
-      if (!process.env.GEMINI_API_KEY_SECONDARY) {
-          console.error('Primary key failed and no secondary key is configured.');
-      } else {
-        console.error('Flow failed with unrecoverable error:', error.message);
-      }
-      throw error;
-    }
-  }
 }
